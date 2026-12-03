@@ -2,7 +2,7 @@
 
 Agente userspace leve de bootsplash para FreeBSD (UEFI + `vt`), no espírito de um Plymouth minimalista: progresso via FIFO após `mountroot`, com primeiro entregável em **texto na vt** e backend DRM/PNG depois.
 
-**Status:** Fase 3 / PR-6a — handoff limpo pré-Ly. Default enable=NO.
+**Status:** Fase 3 / PR-6b — opt-in desktop disponível. Default enable=NO.
 
 | | |
 |---|---|

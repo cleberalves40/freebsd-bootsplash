@@ -671,11 +671,12 @@ Estratégia: cada PR independentemente revisável/mergeável; o **Test Plan #1**
 - **Dependências:** PR-4, PR-5
 - **Descrição:** Reduz corrida com getty Ly (`ttyv1`). Sem shutdown splash. **Opt-in `desktop-wayland-hypr` adiado (PR-6b).**
 
-### PR-6b — Opt-in desktop (depois)
+### PR-6b — Opt-in desktop
 
 - **Título:** `feat: opt-in freebsd-bootsplash em desktop-wayland-hypr`
-- **Arquivos/componentes:** PR irmão no repo desktop (pkg/fetch); enable continua default NO
+- **Arquivos/componentes:** flag `--bootsplash` no `install.sh` do desktop (SDL2 + `install-dropins.sh` via sibling/`BOOTSPLASH_SRC`/clone); enable continua default NO
 - **Dependências:** PR-6a
+- **PR desktop:** https://github.com/cleberalves40/desktop-wayland-hypr/pull/1 (VERSION 0.4.0)
 
 ---
 
