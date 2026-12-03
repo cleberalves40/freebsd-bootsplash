@@ -1,0 +1,114 @@
+# Test Plan — freebsd-bootsplash
+
+Fonte canônica do contrato e dos passos: também em [`DESIGN.md`](DESIGN.md) (seções *MVP Test contract* e *Plano de teste manual #1*). Este arquivo é o checklist operacional.
+
+## Escopo
+
+| Teste | Quando | O que prova | O que não prova |
+|-------|--------|-------------|-----------------|
+| **#1 (MVP gate)** | Após **PR-0 + PR-1 + PR-3** (PR-2 opcional) | `rc.d` + FIFO + texto vt; rollback BE | PNG, barra, DRM, progresso rc real |
+| **#2** | Após **PR-4** | Tema orb + barra DRM; fallback vt | GELI, handoff Ly polido |
+
+**PR-0 sozinha não habilita reboot de teste** — não há daemon.
+
+---
+
+## Test #1 — contrato
+
+| Item | Valor |
+|------|--------|
+| Inputs | `bootsplash_enable=YES`, `bootsplash_backend=vt`, FIFO `/var/run/bootsplash.fifo`; tema **opcional** (vt ignora) |
+| Processos | `daemon(8)` + pidfile; `fake-progress` em background, timeout ≤ 30s, termina em `QUIT` |
+| UX | Só texto `MSG` / `PROGRESS` em `/dev/console` (ou ttyv ativa) |
+| Boot | Start **não** bloqueia `LOGIN`/getty |
+| Rollback | `sysrc bootsplash_enable=NO` **ou** `bectl activate "$BE_ANCORA" && reboot` |
+
+---
+
+## Preflight (gate do próximo boot)
+
+Abortar o Test #1 **somente** se o gate falhar:
+
+```sh
+bectl list
+sysrc sshd_enable          # YES, ou TTY conhecido OK
+service sshd status
+ls /boot/loader.conf.d/    # sem bootsplash-quiet / splash-test ativos
+rg -n '^[[:space:]]*boot_mute=' /boot/loader.conf /boot/loader.conf.d/* 2>/dev/null
+# Só assignments efetivos contam (não comentários em defaults)
+sysrc -a | grep bootsplash || true
+```
+
+Informativo (sessão atual — **não** é gate):
+
+```sh
+kenv boot_mute || true
+kenv splash || true
+```
+
+Regra: sem `boot_mute=YES` **nos arquivos do próximo boot** ao testar o agente.
+
+---
+
+## Receita BE A (obrigatória)
+
+`/usr/local` neste host é **BE-local** (`zroot/ROOT/<BE>`).
+
+```sh
+# 1. Anotar BE ativa
+bectl list
+
+# 2. Âncora com nome único — NÃO activate
+BE_ANCORA="pre-bootsplash-mvp-$(date +%Y%m%d%H%M)"
+doas bectl create "$BE_ANCORA"
+# gravar $BE_ANCORA e a BE ativa nas notas do teste
+
+# 3. Instalar / sysrc na BE AINDA em execução
+#    (tools/install-dropins.sh — a partir da PR-2/PR-3)
+
+# 4. Reboot na MESMA BE (já ativa)
+
+# 5. Rollback se necessário
+doas bectl activate "$BE_ANCORA" && reboot
+```
+
+---
+
+## Passos Test #1 (quando PR-3 existir)
+
+1. Criar BE âncora (acima).
+2. Instalar drop-ins **sem** `--quiet-png` / sem ativar quiet loader.
+3. `doas sysrc bootsplash_enable=YES bootsplash_backend=vt bootsplash_fake_progress=YES`
+4. Confirmar timeout do fake-progress ≤ 30s e `QUIT` final.
+5. Repetir preflight **gate**; se `boot_mute=YES` efetivo → abortar e limpar arquivos.
+6. Reboot (mesma BE).
+7. Esperado: linhas na vt; login/getty; SSH responde.
+8. Coletar logs do agente, `dmesg | grep -E 'VT\(|drmfb'`, tempo até login; pós-boot `kenv` só informativo.
+9. Rollback: disable ou activate âncora; `tools/rollback.sh` quando existir.
+
+### Falha / abort
+
+- Sem progresso e sem login/SSH > 60s → hard reboot → `bectl activate "$BE_ANCORA"`.
+- Panic → usar âncora anotada; não debugar “no lugar” sem âncora.
+
+---
+
+## Test #2 (após PR-4) — rascunho
+
+- Só se Test #1 passou.
+- `bootsplash_backend=auto` ou `drm` + `bootsplash_theme=freebsd-orb-mvp`.
+- Mesmo gate: sem `boot_mute` efetivo no próximo boot.
+- Esperado: PNG + barra; fallback vt se DRM falhar.
+
+---
+
+## PR-0 — verificação desta entrega
+
+Sem reboot. Checklist de esqueleto:
+
+- [ ] `README.md`, `LICENSE`, `VERSION` presentes
+- [ ] `docs/DESIGN.md` e `docs/TEST-PLAN.md` presentes
+- [ ] `configs/*.sample` com `bootsplash_enable=NO`
+- [ ] `themes/freebsd-orb-mvp/theme.toml` aponta orb do sistema (sem redistribuir logo)
+- [ ] `tests/README-manual.md` aponta para este plano
+- [ ] Diretórios placeholder `src/`, `rc.d/`, `tools/` existem (sem daemon)

@@ -1,0 +1,14 @@
+# Build / editor
+*.o
+*.a
+*.core
+*~
+*.swp
+.DS_Store
+.idea/
+.vscode/
+
+# Local notes / secrets
+.env
+*.local
+notes-test-*.md
