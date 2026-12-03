@@ -129,6 +129,7 @@ else
 	rm_path "$BASE/share/freebsd-bootsplash/themes/freebsd-orb-mvp"
 	rm_path "$BASE/bin/bootsplash-client"
 	rm_path "$BASE/libexec/freebsd-bootsplash"
+	rm_path "$BASE/etc/rc.d/bootsplash"
 	if [ "$KEEP_RC_CONF" -eq 0 ]; then
 		rm_path "$BASE/etc/rc.conf.d/bootsplash"
 	fi

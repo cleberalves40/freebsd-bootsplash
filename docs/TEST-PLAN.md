@@ -141,3 +141,18 @@ Sem reboot / sem enable:
 - [x] Sem `--quiet-png` por padrão (incompatível com Test #1)
 - [x] `tools/rollback.sh` remove via manifest (+ `sysrc` no sistema vivo)
 - [x] Smoke DESTDIR passa
+
+## PR-3 — bootsplashd vt + rc.d (MVP gate)
+
+Sem reboot obrigatório para o smoke:
+
+```sh
+./tests/bootsplashd-vt-smoke.sh
+```
+
+- [x] `src/bootsplashd/bootsplashd` (vt-texto; tema ausente não derruba)
+- [x] `rc.d/bootsplash` — `REQUIRE: FILESYSTEMS`, `BEFORE: LOGIN`, start não-bloqueante via `daemon(8)`, fake-progress opcional, enable default NO
+- [x] `install-dropins.sh` instala daemon + rc.d
+- [x] Smokes: protocol, install-rollback, bootsplashd-vt
+
+Reboot Test #1: seguir passos deste TEST-PLAN (BE âncora + preflight + enable).

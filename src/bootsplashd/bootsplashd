@@ -1,0 +1,172 @@
+#!/bin/sh
+# bootsplashd — userspace bootsplash agent (MVP: backend vt = text on console).
+# See docs/PROTOCOL.md and docs/DESIGN.md (PR-3).
+#
+# Usage:
+#   bootsplashd [-f fifo] [-b vt|drm|auto] [-o console] [-l logfile] [-t theme]
+#
+# Backend vt ignores -t/--theme (may be unset or invalid). DRM is not implemented yet
+# (falls back to vt with a log line).
+
+set -eu
+
+FIFO="${BOOTSPLASH_FIFO:-/var/run/bootsplash.fifo}"
+BACKEND="${BOOTSPLASH_BACKEND:-vt}"
+CONSOLE="${BOOTSPLASH_CONSOLE:-/dev/console}"
+LOG="${BOOTSPLASH_LOG:-/var/log/bootsplash.log}"
+THEME="${BOOTSPLASH_THEME:-}"
+CREATE=1
+
+usage() {
+	cat <<'EOF' >&2
+usage: bootsplashd [-f fifo] [-b vt|drm|auto] [-o console] [-l logfile] [-t theme] [--no-create]
+env:   BOOTSPLASH_FIFO BACKEND CONSOLE LOG THEME
+EOF
+	exit 1
+}
+
+while [ $# -gt 0 ]; do
+	case "$1" in
+	-f|--fifo)
+		[ $# -ge 2 ] || usage
+		FIFO=$2
+		shift 2
+		;;
+	-b|--backend)
+		[ $# -ge 2 ] || usage
+		BACKEND=$2
+		shift 2
+		;;
+	-o|--console)
+		[ $# -ge 2 ] || usage
+		CONSOLE=$2
+		shift 2
+		;;
+	-l|--log)
+		[ $# -ge 2 ] || usage
+		LOG=$2
+		shift 2
+		;;
+	-t|--theme)
+		[ $# -ge 2 ] || usage
+		THEME=$2
+		shift 2
+		;;
+	--no-create)
+		CREATE=0
+		shift
+		;;
+	-h|--help)
+		usage
+		;;
+	*)
+		usage
+		;;
+	esac
+done
+
+case "$BACKEND" in
+vt|drm|auto) ;;
+*)
+	echo "bootsplashd: unknown backend: $BACKEND" >&2
+	exit 1
+	;;
+esac
+
+# DRM not in PR-3 — always serve vt text; log once if drm/auto requested.
+EFFECTIVE=vt
+if [ "$BACKEND" != "vt" ]; then
+	EFFECTIVE=vt
+fi
+
+logline() {
+	ts=$(date '+%Y-%m-%dT%H:%M:%S')
+	# Best-effort log; never abort the agent on log failure.
+	mkdir -p "$(dirname "$LOG")" 2>/dev/null || true
+	printf '%s %s\n' "$ts" "$*" >>"$LOG" 2>/dev/null || true
+}
+
+console_write() {
+	# Write one line to the console device/file; ignore EIO on headless.
+	printf '%s\n' "$*" >>"$CONSOLE" 2>/dev/null || \
+		printf '%s\n' "$*" >/dev/console 2>/dev/null || true
+}
+
+# Fallback FIFO if /var/run missing (should not happen after FILESYSTEMS).
+if [ ! -d "$(dirname "$FIFO")" ]; then
+	if [ "$(dirname "$FIFO")" = "/var/run" ]; then
+		FIFO=/tmp/bootsplash.fifo
+		logline "WARN /var/run missing; using $FIFO"
+	else
+		mkdir -p "$(dirname "$FIFO")" 2>/dev/null || true
+	fi
+fi
+
+mkdir -p "$(dirname "$FIFO")" 2>/dev/null || true
+
+if [ ! -p "$FIFO" ]; then
+	if [ "$CREATE" -eq 1 ]; then
+		rm -f "$FIFO"
+		mkfifo -m 0600 "$FIFO"
+	else
+		echo "bootsplashd: missing FIFO: $FIFO" >&2
+		exit 1
+	fi
+fi
+
+# Theme is ignored on vt (MVP). Never exit for missing/broken theme.
+if [ -n "$THEME" ]; then
+	logline "INFO theme=$THEME ignored by backend=$EFFECTIVE"
+fi
+if [ "$BACKEND" != "vt" ]; then
+	logline "INFO backend=$BACKEND not implemented; using vt"
+fi
+
+logline "INFO start backend=$EFFECTIVE fifo=$FIFO console=$CONSOLE"
+
+# RDWR open so we are a reader before writers attach.
+exec 3<>"$FIFO"
+
+cleanup() {
+	exec 3<&- 3>&- 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+console_write "bootsplash: ready ($EFFECTIVE)"
+
+while IFS= read -r line <&3; do
+	line=$(printf '%s' "$line" | tr -d '\r')
+	[ -n "$line" ] || continue
+
+	logline "RX $line"
+
+	case "$line" in
+	QUIT)
+		console_write "bootsplash: quit"
+		logline "INFO exit reason=QUIT"
+		exit 0
+		;;
+	VERBOSE)
+		console_write "bootsplash: verbose"
+		logline "INFO exit reason=VERBOSE"
+		exit 0
+		;;
+	PROGRESS\ *)
+		pct=${line#PROGRESS }
+		console_write "bootsplash: ${pct}%"
+		;;
+	MSG\ *)
+		msg=${line#MSG }
+		console_write "bootsplash: $msg"
+		;;
+	PING)
+		logline "INFO pong"
+		;;
+	*)
+		logline "WARN unknown: $line"
+		;;
+	esac
+done
+
+logline "INFO exit reason=EOF"
+exit 0

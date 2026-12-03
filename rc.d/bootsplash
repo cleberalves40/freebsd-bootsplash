@@ -1,0 +1,146 @@
+#!/bin/sh
+
+# PROVIDE: bootsplash
+# REQUIRE: FILESYSTEMS
+# BEFORE: LOGIN
+# KEYWORD: nojail
+
+# Add to /etc/rc.conf or /usr/local/etc/rc.conf.d/bootsplash:
+#   bootsplash_enable="YES"
+# Default remains NO — see docs/TEST-PLAN.md before enabling.
+
+. /etc/rc.subr
+
+name="bootsplash"
+rcvar="bootsplash_enable"
+
+load_rc_config "$name"
+
+: "${bootsplash_enable:=NO}"
+: "${bootsplash_backend:=vt}"
+: "${bootsplash_fifo:=/var/run/bootsplash.fifo}"
+: "${bootsplash_fake_progress:=YES}"
+: "${bootsplash_fake_progress_timeout:=20}"
+: "${bootsplash_theme:=}"
+: "${bootsplash_console:=/dev/console}"
+: "${bootsplash_log:=/var/log/bootsplash.log}"
+: "${bootsplash_daemon:=/usr/local/libexec/freebsd-bootsplash/bootsplashd}"
+: "${bootsplash_fake:=/usr/local/libexec/freebsd-bootsplash/fake-progress.sh}"
+: "${bootsplash_client:=/usr/local/bin/bootsplash-client}"
+
+pidfile="/var/run/bootsplash.pid"
+fake_pidfile="/var/run/bootsplash-fake.pid"
+
+start_cmd="bootsplash_start"
+stop_cmd="bootsplash_stop"
+status_cmd="bootsplash_status"
+extra_commands="status"
+
+bootsplash_pid_alive()
+{
+	_pf=$1
+	[ -f "${_pf}" ] || return 1
+	_pid=$(cat "${_pf}" 2>/dev/null) || return 1
+	[ -n "${_pid}" ] || return 1
+	kill -0 "${_pid}" 2>/dev/null
+}
+
+bootsplash_start()
+{
+	# Non-fatal: never block boot on splash failures.
+	if [ ! -x "${bootsplash_daemon}" ]; then
+		warn "bootsplash: missing daemon ${bootsplash_daemon}"
+		return 0
+	fi
+
+	fifo_dir=$(dirname "${bootsplash_fifo}")
+	if ! mkdir -p "${fifo_dir}"; then
+		warn "bootsplash: cannot mkdir ${fifo_dir}"
+		return 0
+	fi
+
+	if [ ! -p "${bootsplash_fifo}" ]; then
+		rm -f "${bootsplash_fifo}"
+		if ! mkfifo -m 0600 "${bootsplash_fifo}"; then
+			warn "bootsplash: cannot create FIFO ${bootsplash_fifo}"
+			return 0
+		fi
+	fi
+
+	if bootsplash_pid_alive "${pidfile}"; then
+		warn "bootsplash: already running"
+		return 0
+	fi
+
+	daemon_args="-f ${bootsplash_fifo} -b ${bootsplash_backend} -o ${bootsplash_console} -l ${bootsplash_log}"
+	if [ -n "${bootsplash_theme}" ]; then
+		daemon_args="${daemon_args} -t ${bootsplash_theme}"
+	fi
+
+	if ! /usr/sbin/daemon -p "${pidfile}" -T bootsplash \
+		"${bootsplash_daemon}" ${daemon_args}; then
+		warn "bootsplash: failed to launch daemon"
+		return 0
+	fi
+
+	# Wait briefly until the agent holds the FIFO open (RDWR).
+	i=0
+	while [ "${i}" -lt 40 ]; do
+		if bootsplash_pid_alive "${pidfile}"; then
+			break
+		fi
+		i=$((i + 1))
+		sleep 0.05
+	done
+
+	if checkyesno bootsplash_fake_progress; then
+		if [ ! -x "${bootsplash_fake}" ]; then
+			warn "bootsplash: fake-progress missing; continuing without it"
+			return 0
+		fi
+		if ! /usr/sbin/daemon -p "${fake_pidfile}" -T bootsplash-fake \
+			env BOOTSPLASH_FIFO="${bootsplash_fifo}" \
+			BOOTSPLASH_FAKE_PROGRESS_TIMEOUT="${bootsplash_fake_progress_timeout}" \
+			"${bootsplash_fake}" \
+			-f "${bootsplash_fifo}" \
+			-t "${bootsplash_fake_progress_timeout}" \
+			-c "${bootsplash_client}"; then
+			warn "bootsplash: failed to launch fake-progress"
+			# Agent already running — still non-fatal.
+			return 0
+		fi
+	fi
+
+	return 0
+}
+
+bootsplash_stop()
+{
+	if [ -p "${bootsplash_fifo}" ] && [ -x "${bootsplash_client}" ]; then
+		"${bootsplash_client}" -f "${bootsplash_fifo}" QUIT 2>/dev/null || true
+	fi
+
+	if [ -f "${fake_pidfile}" ]; then
+		pkill -F "${fake_pidfile}" 2>/dev/null || true
+		rm -f "${fake_pidfile}"
+	fi
+
+	if [ -f "${pidfile}" ]; then
+		pkill -F "${pidfile}" 2>/dev/null || true
+		rm -f "${pidfile}"
+	fi
+
+	return 0
+}
+
+bootsplash_status()
+{
+	if bootsplash_pid_alive "${pidfile}"; then
+		echo "${name} is running as pid $(cat "${pidfile}")."
+		return 0
+	fi
+	echo "${name} is not running."
+	return 1
+}
+
+run_rc_command "$1"

@@ -26,12 +26,12 @@ env:   none required
 Installs (under PREFIX, optionally prefixed by DESTDIR):
   share/freebsd-bootsplash/themes/freebsd-orb-mvp/
   bin/bootsplash-client
-  libexec/freebsd-bootsplash/{fake-progress.sh,fifo-log-sink.sh,install-dropins.sh,rollback.sh}
+  libexec/freebsd-bootsplash/{bootsplashd,fake-progress.sh,fifo-log-sink.sh,...}
+  etc/rc.d/bootsplash
   etc/rc.conf.d/bootsplash          (from sample; bootsplash_enable=NO)
 
 Does NOT:
   - set bootsplash_enable=YES
-  - install rc.d/bootsplash (PR-3)
   - install loader quiet PNG unless --quiet-png (forbidden for Test #1)
 EOF
 	exit 1
@@ -125,15 +125,24 @@ if [ -z "$DESTDIR" ] && [ "$DRY_RUN" -eq 0 ]; then
 	fi
 fi
 
-# --- client + tools ---
+# --- client + daemon + tools ---
 [ -f "$ROOT/src/client/bootsplash-client" ] || {
 	echo "install-dropins: missing bootsplash-client" >&2
+	exit 1
+}
+[ -f "$ROOT/src/bootsplashd/bootsplashd" ] || {
+	echo "install-dropins: missing bootsplashd" >&2
+	exit 1
+}
+[ -f "$ROOT/rc.d/bootsplash" ] || {
+	echo "install-dropins: missing rc.d/bootsplash" >&2
 	exit 1
 }
 install_file 0755 "$ROOT/src/client/bootsplash-client" "$BASE/bin/bootsplash-client"
 
 LIBEXEC="$BASE/libexec/freebsd-bootsplash"
 run mkdir -p "$LIBEXEC"
+install_file 0755 "$ROOT/src/bootsplashd/bootsplashd" "$LIBEXEC/bootsplashd"
 for f in fake-progress.sh fifo-log-sink.sh install-dropins.sh rollback.sh; do
 	[ -f "$ROOT/tools/$f" ] || {
 		echo "install-dropins: missing tools/$f" >&2
@@ -141,6 +150,9 @@ for f in fake-progress.sh fifo-log-sink.sh install-dropins.sh rollback.sh; do
 	}
 	install_file 0755 "$ROOT/tools/$f" "$LIBEXEC/$f"
 done
+
+# rc.d script (not enabled — rc.conf.d keeps enable=NO)
+install_file 0755 "$ROOT/rc.d/bootsplash" "$BASE/etc/rc.d/bootsplash"
 
 # --- rc.conf.d sample (enable NO) ---
 if [ "$INSTALL_RC_CONF" -eq 1 ]; then
@@ -206,10 +218,12 @@ else
 		echo "# generated=$(date '+%Y-%m-%dT%H:%M:%S')"
 		echo "THEME $PREFIX/share/freebsd-bootsplash/themes/freebsd-orb-mvp"
 		echo "FILE $PREFIX/bin/bootsplash-client"
+		echo "FILE $PREFIX/libexec/freebsd-bootsplash/bootsplashd"
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/fake-progress.sh"
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/fifo-log-sink.sh"
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/install-dropins.sh"
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/rollback.sh"
+		echo "FILE $PREFIX/etc/rc.d/bootsplash"
 		if [ "$INSTALL_RC_CONF" -eq 1 ]; then
 			echo "FILE $PREFIX/etc/rc.conf.d/bootsplash"
 		fi
