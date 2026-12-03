@@ -1,10 +1,8 @@
 /*
  * bootsplashd-drm — SDL2 KMSDRM backend for freebsd-bootsplash (PR-4 / Test #2).
- * Draws FreeBSD orb PNG + progress bar + status text; reads FIFO protocol.
- * On QUIT/VERBOSE: SDL_Quit() releases DRM. Fallback to vt is done by the
- * shell dispatcher when this binary exits non-zero at startup.
- *
- * Build: see Makefile (FreeBSD clang + SDL2 + SDL2_image).
+ * Draws FreeBSD orb PNG + progress bar; reads FIFO protocol.
+ * Progress fill is interpolated every frame to avoid stepwise flicker.
+ * On QUIT/VERBOSE: SDL_Quit() releases DRM.
  */
 
 #include <SDL.h>
@@ -12,6 +10,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <math.h>
 #include <poll.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -25,11 +24,19 @@
 #define DEFAULT_LOG "/var/log/bootsplash.log"
 #define DEFAULT_BG "/boot/images/freebsd-logo-rev.png"
 
+/* Exponential smoothing rate (higher = snappier). */
+#define PROGRESS_SMOOTH_HZ 6.0f
+/* Cap linear catch-up so long jumps still look continuous. */
+#define PROGRESS_MAX_PCT_PER_SEC 45.0f
+/* Max time to ease the bar to 100% after QUIT before forcing exit. */
+#define DRAIN_MAX_MS 2000
+
 static char *fifo_path;
 static char *log_path;
 static char *bg_path;
 static char *msg_text;
-static int progress;
+static int progress_target;
+static float progress_display;
 static int create_fifo = 1;
 static FILE *logfp;
 
@@ -102,21 +109,43 @@ ensure_fifo(void)
 }
 
 static void
-paint(SDL_Renderer *ren, SDL_Texture *logo, int win_w, int win_h)
+bar_geometry(int win_w, int win_h, SDL_Rect *bar_bg)
 {
-	SDL_Rect dst, bar_bg, bar_fg;
-	int lw = 0, lh = 0;
-	float bar_x = 0.25f, bar_y = 0.78f, bar_w = 0.50f, bar_h = 0.02f;
+	bar_bg->x = (int)(win_w * 0.25f);
+	bar_bg->y = (int)(win_h * 0.78f);
+	bar_bg->w = (int)(win_w * 0.50f);
+	bar_bg->h = (int)(win_h * 0.02f);
+	if (bar_bg->h < 8)
+		bar_bg->h = 8;
+}
 
+/*
+ * Build a static scene (black + orb + empty bar track) once.
+ * Each frame only composites that texture and the fill — avoids re-clear
+ * flicker and repeated logo scaling.
+ */
+static SDL_Texture *
+build_scene(SDL_Renderer *ren, SDL_Texture *logo, int win_w, int win_h)
+{
+	SDL_Texture *scene;
+	SDL_Rect dst, bar_bg;
+	int lw = 0, lh = 0;
+
+	scene = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888,
+	    SDL_TEXTUREACCESS_TARGET, win_w, win_h);
+	if (scene == NULL)
+		return NULL;
+
+	SDL_SetRenderTarget(ren, scene);
 	SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
 	SDL_RenderClear(ren);
 
 	if (logo != NULL) {
 		SDL_QueryTexture(logo, NULL, NULL, &lw, &lh);
 		if (lw > 0 && lh > 0) {
-			/* Scale orb to at most 40% of the shorter screen side. */
 			int max_side = (win_w < win_h ? win_w : win_h) * 2 / 5;
 			int tw = lw, th = lh;
+
 			if (tw > max_side || th > max_side) {
 				if (tw > th) {
 					th = th * max_side / tw;
@@ -134,30 +163,73 @@ paint(SDL_Renderer *ren, SDL_Texture *logo, int win_w, int win_h)
 		}
 	}
 
-	bar_bg.x = (int)(win_w * bar_x);
-	bar_bg.y = (int)(win_h * bar_y);
-	bar_bg.w = (int)(win_w * bar_w);
-	bar_bg.h = (int)(win_h * bar_h);
-	if (bar_bg.h < 8)
-		bar_bg.h = 8;
-
+	bar_geometry(win_w, win_h, &bar_bg);
 	SDL_SetRenderDrawColor(ren, 32, 32, 32, 255);
 	SDL_RenderFillRect(ren, &bar_bg);
 
+	SDL_SetRenderTarget(ren, NULL);
+	return scene;
+}
+
+static void
+paint(SDL_Renderer *ren, SDL_Texture *scene, int win_w, int win_h, float pct)
+{
+	SDL_Rect bar_bg, bar_fg;
+
+	if (pct < 0.0f)
+		pct = 0.0f;
+	if (pct > 100.0f)
+		pct = 100.0f;
+
+	if (scene != NULL) {
+		SDL_RenderCopy(ren, scene, NULL, NULL);
+	} else {
+		SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
+		SDL_RenderClear(ren);
+		bar_geometry(win_w, win_h, &bar_bg);
+		SDL_SetRenderDrawColor(ren, 32, 32, 32, 255);
+		SDL_RenderFillRect(ren, &bar_bg);
+	}
+
+	bar_geometry(win_w, win_h, &bar_bg);
 	bar_fg = bar_bg;
-	if (progress < 0)
-		progress = 0;
-	if (progress > 100)
-		progress = 100;
-	bar_fg.w = bar_bg.w * progress / 100;
-	SDL_SetRenderDrawColor(ren, 192, 16, 16, 255);
-	SDL_RenderFillRect(ren, &bar_fg);
+	bar_fg.w = (int)(bar_bg.w * (pct / 100.0f) + 0.5f);
+	if (bar_fg.w > 0) {
+		SDL_SetRenderDrawColor(ren, 192, 16, 16, 255);
+		SDL_RenderFillRect(ren, &bar_fg);
+	}
 
-	/* MSG as simple rectangles is too weak; rely on log + bar for MVP.
-	 * Optional: SDL_ttf later. Draw a thin highlight under the orb. */
 	(void)msg_text;
-
 	SDL_RenderPresent(ren);
+}
+
+static void
+smooth_progress(float dt)
+{
+	float delta;
+	float max_step;
+	float alpha;
+
+	if (dt <= 0.0f)
+		dt = 1.0f / 60.0f;
+	if (dt > 0.1f)
+		dt = 0.1f;
+
+	delta = (float)progress_target - progress_display;
+	if (fabsf(delta) < 0.05f) {
+		progress_display = (float)progress_target;
+		return;
+	}
+
+	/* Exponential ease toward target, capped in %/s for long jumps. */
+	alpha = 1.0f - expf(-PROGRESS_SMOOTH_HZ * dt);
+	max_step = PROGRESS_MAX_PCT_PER_SEC * dt;
+	delta *= alpha;
+	if (delta > max_step)
+		delta = max_step;
+	if (delta < -max_step)
+		delta = -max_step;
+	progress_display += delta;
 }
 
 static int
@@ -168,8 +240,12 @@ handle_line(char *line)
 	if (strncmp(line, "VERBOSE", 7) == 0)
 		return 1;
 	if (strncmp(line, "PROGRESS ", 9) == 0) {
-		progress = atoi(line + 9);
-		logline("RX PROGRESS %d", progress);
+		progress_target = atoi(line + 9);
+		if (progress_target < 0)
+			progress_target = 0;
+		if (progress_target > 100)
+			progress_target = 100;
+		logline("RX PROGRESS %d", progress_target);
 		return 0;
 	}
 	if (strncmp(line, "MSG ", 4) == 0) {
@@ -186,12 +262,19 @@ handle_line(char *line)
 	return 0;
 }
 
+static Uint64
+now_ms(void)
+{
+	return SDL_GetTicks64();
+}
+
 int
 main(int argc, char **argv)
 {
 	SDL_Window *win = NULL;
 	SDL_Renderer *ren = NULL;
 	SDL_Texture *logo = NULL;
+	SDL_Texture *scene = NULL;
 	SDL_Surface *surf = NULL;
 	int fifo_fd = -1;
 	int done = 0;
@@ -199,12 +282,16 @@ main(int argc, char **argv)
 	char buf[512];
 	size_t buflen = 0;
 	int i;
+	Uint64 last_ms;
+	Uint64 drain_start_ms = 0;
+	int draining = 0;
 
 	fifo_path = strdup(DEFAULT_FIFO);
 	log_path = strdup(DEFAULT_LOG);
 	bg_path = strdup(DEFAULT_BG);
 	msg_text = strdup("ready");
-	progress = 0;
+	progress_target = 0;
+	progress_display = 0.0f;
 
 	for (i = 1; i < argc; i++) {
 		if ((strcmp(argv[i], "-f") == 0 || strcmp(argv[i], "--fifo") == 0) && i + 1 < argc) {
@@ -226,14 +313,13 @@ main(int argc, char **argv)
 	}
 
 	setenv("SDL_VIDEODRIVER", "KMSDRM", 1);
-	/* Avoid picking up a stray Wayland/X11 session during tests. */
 	unsetenv("WAYLAND_DISPLAY");
 	unsetenv("DISPLAY");
 
 	if (ensure_fifo() != 0)
 		return 2;
 
-	logline("INFO start backend=drm fifo=%s image=%s", fifo_path, bg_path);
+	logline("INFO start backend=drm fifo=%s image=%s smooth=1", fifo_path, bg_path);
 
 	if (SDL_Init(SDL_INIT_VIDEO) != 0) {
 		logline("ERR SDL_Init: %s", SDL_GetError());
@@ -256,6 +342,8 @@ main(int argc, char **argv)
 	}
 	ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
 	if (ren == NULL)
+		ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED);
+	if (ren == NULL)
 		ren = SDL_CreateRenderer(win, -1, 0);
 	if (ren == NULL) {
 		logline("ERR SDL_CreateRenderer: %s", SDL_GetError());
@@ -264,6 +352,7 @@ main(int argc, char **argv)
 		SDL_Quit();
 		return 3;
 	}
+	SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
 
 	SDL_GetWindowSize(win, &win_w, &win_h);
 	logline("INFO window %dx%d", win_w, win_h);
@@ -278,19 +367,25 @@ main(int argc, char **argv)
 			logline("WARN CreateTexture: %s", SDL_GetError());
 	}
 
-	/* RDWR open so we do not block for a writer. */
+	scene = build_scene(ren, logo, win_w, win_h);
+	if (scene == NULL)
+		logline("WARN build_scene failed; using fallback clear");
+
 	fifo_fd = open(fifo_path, O_RDWR | O_NONBLOCK);
 	if (fifo_fd < 0) {
 		logline("ERR open fifo: %s", strerror(errno));
 		done = 1;
 	}
 
-	paint(ren, logo, win_w, win_h);
+	last_ms = now_ms();
+	paint(ren, scene, win_w, win_h, progress_display);
 
 	while (!done) {
 		SDL_Event ev;
 		struct pollfd pfd;
 		int n;
+		Uint64 t;
+		float dt;
 
 		while (SDL_PollEvent(&ev)) {
 			if (ev.type == SDL_QUIT)
@@ -303,7 +398,8 @@ main(int argc, char **argv)
 
 		pfd.fd = fifo_fd;
 		pfd.events = POLLIN;
-		n = poll(&pfd, 1, 50);
+		/* Short poll so we keep animating ~60fps even without FIFO traffic. */
+		n = poll(&pfd, (fifo_fd >= 0) ? 1 : 0, 8);
 		if (n > 0 && (pfd.revents & POLLIN)) {
 			char tmp[256];
 			ssize_t r = read(fifo_fd, tmp, sizeof(tmp));
@@ -312,26 +408,41 @@ main(int argc, char **argv)
 				for (j = 0; j < (size_t)r; j++) {
 					if (tmp[j] == '\n' || buflen >= sizeof(buf) - 1) {
 						buf[buflen] = '\0';
-						if (buflen > 0 && handle_line(buf))
-							done = 1;
+						if (buflen > 0 && handle_line(buf)) {
+							/* Let the bar ease to 100% before exit. */
+							if (!draining) {
+								draining = 1;
+								drain_start_ms = now_ms();
+								progress_target = 100;
+							}
+						}
 						buflen = 0;
-						paint(ren, logo, win_w, win_h);
 					} else if (tmp[j] != '\r') {
 						buf[buflen++] = tmp[j];
 					}
 				}
-			} else if (r == 0) {
-				/* Writer closed; keep waiting for new writers. */
 			}
-		} else {
-			/* Keep presenting so the splash stays visible. */
-			SDL_RenderPresent(ren);
+		}
+
+		t = now_ms();
+		dt = (float)(t - last_ms) / 1000.0f;
+		last_ms = t;
+		smooth_progress(dt);
+		paint(ren, scene, win_w, win_h, progress_display);
+
+		if (draining) {
+			if (fabsf(progress_display - (float)progress_target) < 0.2f ||
+			    (now_ms() - drain_start_ms) >= DRAIN_MAX_MS)
+				done = 1;
 		}
 	}
 
-	logline("INFO exit reason=QUIT cleanup");
+	logline("INFO exit reason=QUIT cleanup display=%.1f target=%d",
+	    progress_display, progress_target);
 	if (fifo_fd >= 0)
 		close(fifo_fd);
+	if (scene)
+		SDL_DestroyTexture(scene);
 	if (logo)
 		SDL_DestroyTexture(logo);
 	if (ren)
@@ -339,7 +450,7 @@ main(int argc, char **argv)
 	if (win)
 		SDL_DestroyWindow(win);
 	IMG_Quit();
-	SDL_Quit(); /* drops DRM master / KMSDRM resources */
+	SDL_Quit();
 
 	free(fifo_path);
 	free(log_path);
