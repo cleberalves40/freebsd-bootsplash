@@ -2,7 +2,7 @@
 
 Agente userspace leve de bootsplash para FreeBSD (UEFI + `vt`), no espírito de um Plymouth minimalista: progresso via FIFO após `mountroot`, com primeiro entregável em **texto na vt** e backend DRM/PNG depois.
 
-**Status:** Fase 3 / PR-6a — handoff limpo pré-Ly. Default enable=NO.
+**Status:** Fase 3 / PR-6b — opt-in desktop disponível. Default enable=NO.
 
 | | |
 |---|---|
@@ -70,9 +70,14 @@ tests/          smokes + guia manual
 
 ## Roadmap de PRs
 
-1. **PR-0…PR-5:** docs, protocolo, tema, vt, DRM, marcos rc — merged (Test #1–#3).
-2. **PR-6a** (atual): handoff DRM limpo pré-Ly — **gate do Test #4**.
-3. **PR-6b:** opt-in em `desktop-wayland-hypr` (depois).
+1. **PR-0…PR-6a:** docs, protocolo, tema, vt, DRM, marcos rc, handoff Ly — merged (Test #1–#4).
+2. **PR-6b:** opt-in em [`desktop-wayland-hypr`](https://github.com/cleberalves40/desktop-wayland-hypr) via `--bootsplash` (enable permanece NO).
+
+```sh
+# no checkout do desktop:
+sudo sh ./install.sh --user YOU --bootsplash --dry-run
+sudo sh ./install.sh --user YOU --bootsplash
+```
 
 ## Host de referência
 

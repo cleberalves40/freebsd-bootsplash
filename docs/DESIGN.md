@@ -30,7 +30,7 @@ Este documento define o **esqueleto de design do MVP testável**: um agente leve
 - Legacy `splash_bmp` / `splash_pcx` / `bitmap_load` são era `syscons` (ainda citados em `/boot/defaults/loader.conf`) — **fora de escopo** (host usa `vt`).
 - `pkg search plymouth` vazio (sem pacote Plymouth). Helpers tipo `bsd-splash-changer` são legados BMP/PCX.
 - Datasets: `/` e `/usr/local` e `/var/run` estão em `zroot/ROOT/<BE>` (BE-local). Não há `zroot/var/run` separado neste host.
-- Desktop alvo: projeto `desktop-wayland-hypr` (Hyprland + Quickshell; login Ly/TTY). Esse repo **não** gerencia splash de boot hoje.
+- Desktop alvo: projeto `desktop-wayland-hypr` (Hyprland + Quickshell; login Ly/TTY). Opt-in de splash via `--bootsplash` (PR-6b); enable permanece NO até o Test Plan.
 - Workspace da conversa (`freebsd-podman-apps`) é stack Podman/Graylog — domínio ortogonal ao boot UX do host.
 - `sshd_enable=YES` no host (canal de recuperação).
 
@@ -671,11 +671,12 @@ Estratégia: cada PR independentemente revisável/mergeável; o **Test Plan #1**
 - **Dependências:** PR-4, PR-5
 - **Descrição:** Reduz corrida com getty Ly (`ttyv1`). Sem shutdown splash. **Opt-in `desktop-wayland-hypr` adiado (PR-6b).**
 
-### PR-6b — Opt-in desktop (depois)
+### PR-6b — Opt-in desktop
 
 - **Título:** `feat: opt-in freebsd-bootsplash em desktop-wayland-hypr`
-- **Arquivos/componentes:** PR irmão no repo desktop (pkg/fetch); enable continua default NO
+- **Arquivos/componentes:** flag `--bootsplash` no `install.sh` do desktop (SDL2 + `install-dropins.sh` via sibling/`BOOTSPLASH_SRC`/clone); enable continua default NO
 - **Dependências:** PR-6a
+- **PR desktop:** https://github.com/cleberalves40/desktop-wayland-hypr/pull/1 (VERSION 0.4.0)
 
 ---
 
