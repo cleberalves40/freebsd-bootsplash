@@ -4,7 +4,11 @@
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
-DAEMON="$ROOT/src/bootsplashd/bootsplashd"
+DAEMON="$ROOT/src/bootsplashd/bootsplashd-vt"
+if [ ! -x "$DAEMON" ]; then
+	DAEMON="$ROOT/src/bootsplashd/bootsplashd"
+fi
+
 CLIENT="$ROOT/src/client/bootsplash-client"
 FAKE="$ROOT/tools/fake-progress.sh"
 

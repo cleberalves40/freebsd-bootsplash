@@ -156,3 +156,34 @@ Sem reboot obrigatório para o smoke:
 - [x] Smokes: protocol, install-rollback, bootsplashd-vt
 
 Reboot Test #1: seguir passos deste TEST-PLAN (BE âncora + preflight + enable).
+
+## Test #1 verdict (host laptop)
+
+| Critério | Resultado |
+|----------|-----------|
+| Serviço / FIFO / paint log | **PASS** |
+| Visível no Alt+F1 / útil no boot | **FAIL** |
+| Ly (ttyv1) | Não tocar (regressão corrigida) |
+
+Conclusão: backend **vt** permanece como fallback; UX gráfica = **Test #2 / DRM**.
+
+## PR-4 — DRM build smoke
+
+```sh
+./tests/drm-build-smoke.sh
+```
+
+## Test #2 (manual, após merge PR-4)
+
+Preflight (igual Test #1) **sem** `boot_mute`. BE âncora.
+
+```sh
+doas ./tools/install-dropins.sh
+doas sysrc -f /usr/local/etc/rc.conf.d/bootsplash \
+  bootsplash_enable=YES bootsplash_backend=drm \
+  bootsplash_theme=freebsd-orb-mvp bootsplash_fake_progress=YES
+# reboot — orb + barra no framebuffer; QUIT libera DRM
+# fallback: bootsplash_backend=auto
+```
+
+Rollback: `bootsplash_enable=NO` ou BE âncora.

@@ -1,12 +1,13 @@
 # Sample: installed as /usr/local/etc/rc.conf.d/bootsplash
-# Default is OFF. Do not enable until Test Plan #1 preflight passes.
+# Default is OFF. Do not enable until Test Plan preflight passes.
 
 bootsplash_enable="NO"
-bootsplash_backend="vt"                 # Test #1: vt only; later auto|drm
-# bootsplash_theme="freebsd-orb-mvp"    # optional; ignored by vt backend
+bootsplash_backend="vt"                 # vt | drm | auto (drm→vt fallback)
+# bootsplash_theme="freebsd-orb-mvp"    # DRM reads theme.toml; vt ignores
+# bootsplash_image="/boot/images/freebsd-logo-rev.png"
 bootsplash_fifo="/var/run/bootsplash.fifo"
-bootsplash_fake_progress="YES"          # Test #1; set NO in Phase 2
-bootsplash_fake_progress_timeout="20"
-bootsplash_fake_progress_step="2"       # seconds between MSG/PROGRESS (visibility)
-bootsplash_console="/dev/ttyv0"         # visible VT; also mirrored to /dev/console
+bootsplash_fake_progress="YES"
+bootsplash_fake_progress_timeout="30"
+bootsplash_fake_progress_step="2"
+bootsplash_console="/dev/ttyv0"         # vt only — never Ly's ttyv1
 # bootsplash_log="/var/log/bootsplash.log"

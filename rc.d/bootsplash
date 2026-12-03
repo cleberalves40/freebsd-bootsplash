@@ -25,6 +25,7 @@ load_rc_config "$name"
 : "${bootsplash_fake_progress_timeout:=30}"
 : "${bootsplash_fake_progress_step:=2}"
 : "${bootsplash_theme:=}"
+: "${bootsplash_image:=/boot/images/freebsd-logo-rev.png}"
 : "${bootsplash_console:=/dev/ttyv0}"
 : "${bootsplash_log:=/var/log/bootsplash.log}"
 : "${bootsplash_daemon:=/usr/local/libexec/freebsd-bootsplash/bootsplashd}"
@@ -75,7 +76,7 @@ bootsplash_start()
 		return 0
 	fi
 
-	daemon_args="-f ${bootsplash_fifo} -b ${bootsplash_backend} -o ${bootsplash_console} -l ${bootsplash_log}"
+	daemon_args="-f ${bootsplash_fifo} -b ${bootsplash_backend} -o ${bootsplash_console} -l ${bootsplash_log} -i ${bootsplash_image}"
 	if [ -n "${bootsplash_theme}" ]; then
 		daemon_args="${daemon_args} -t ${bootsplash_theme}"
 	fi

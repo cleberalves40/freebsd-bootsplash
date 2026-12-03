@@ -1,0 +1,197 @@
+#!/bin/sh
+# bootsplashd — userspace bootsplash agent (MVP: backend vt = text on console).
+# See docs/PROTOCOL.md and docs/DESIGN.md (PR-3).
+#
+# Usage:
+#   bootsplashd [-f fifo] [-b vt|drm|auto] [-o console] [-l logfile] [-t theme]
+#
+# Backend vt ignores -t/--theme. Each status update redraws a full-screen frame
+# so rc noise cannot scroll the splash away unnoticed.
+
+set -eu
+
+FIFO="${BOOTSPLASH_FIFO:-/var/run/bootsplash.fifo}"
+BACKEND="${BOOTSPLASH_BACKEND:-vt}"
+CONSOLE="${BOOTSPLASH_CONSOLE:-/dev/ttyv0}"
+LOG="${BOOTSPLASH_LOG:-/var/log/bootsplash.log}"
+THEME="${BOOTSPLASH_THEME:-}"
+CREATE=1
+
+STATUS_MSG="starting"
+STATUS_PCT="0"
+
+usage() {
+	cat <<'EOF' >&2
+usage: bootsplashd [-f fifo] [-b vt|drm|auto] [-o console] [-l logfile] [-t theme] [--no-create]
+env:   BOOTSPLASH_FIFO BACKEND CONSOLE LOG THEME
+EOF
+	exit 1
+}
+
+while [ $# -gt 0 ]; do
+	case "$1" in
+	-f|--fifo)
+		[ $# -ge 2 ] || usage
+		FIFO=$2
+		shift 2
+		;;
+	-b|--backend)
+		[ $# -ge 2 ] || usage
+		BACKEND=$2
+		shift 2
+		;;
+	-o|--console)
+		[ $# -ge 2 ] || usage
+		CONSOLE=$2
+		shift 2
+		;;
+	-l|--log)
+		[ $# -ge 2 ] || usage
+		LOG=$2
+		shift 2
+		;;
+	-t|--theme)
+		[ $# -ge 2 ] || usage
+		THEME=$2
+		shift 2
+		;;
+	--no-create)
+		CREATE=0
+		shift
+		;;
+	-h|--help)
+		usage
+		;;
+	*)
+		usage
+		;;
+	esac
+done
+
+case "$BACKEND" in
+vt|drm|auto) ;;
+*)
+	echo "bootsplashd: unknown backend: $BACKEND" >&2
+	exit 1
+	;;
+esac
+
+EFFECTIVE=vt
+if [ "$BACKEND" != "vt" ]; then
+	EFFECTIVE=vt
+fi
+
+logline() {
+	ts=$(date '+%Y-%m-%dT%H:%M:%S')
+	mkdir -p "$(dirname "$LOG")" 2>/dev/null || true
+	printf '%s %s\n' "$ts" "$*" >>"$LOG" 2>/dev/null || true
+}
+
+# Paint a full frame on the configured console ONLY.
+# Never touch ttyv1 — on this host Ly's getty runs there; clearing it truncates Ly.
+# Do not vidcontrol -s (steals the active VT from the login manager).
+paint() {
+	frame=$(cat <<EOF
+$(printf '\033[2J\033[H')
+================================================================================
+  freebsd-bootsplash  (backend: ${EFFECTIVE})
+================================================================================
+
+  status:   ${STATUS_MSG}
+  progress: ${STATUS_PCT}%
+
+  (MSG/PROGRESS via FIFO — Test #1)
+  Watch this VT during boot (Alt-F1 = ttyv0). Ly is on another VT.
+================================================================================
+EOF
+)
+	if printf '%s\n' "$frame" >"$CONSOLE" 2>/dev/null; then
+		logline "INFO paint ok console=$CONSOLE msg=${STATUS_MSG} pct=${STATUS_PCT}"
+	else
+		logline "WARN paint fail console=$CONSOLE"
+	fi
+
+	# Machine-readable status beside the log (works in smoke without root).
+	status_file=$(dirname "$LOG")/bootsplash.status
+	{ printf 'msg=%s\npct=%s\nconsole=%s\n' "$STATUS_MSG" "$STATUS_PCT" "$CONSOLE" \
+		>"$status_file"; } 2>/dev/null || true
+}
+if [ ! -d "$(dirname "$FIFO")" ]; then
+	if [ "$(dirname "$FIFO")" = "/var/run" ]; then
+		FIFO=/tmp/bootsplash.fifo
+		logline "WARN /var/run missing; using $FIFO"
+	else
+		mkdir -p "$(dirname "$FIFO")" 2>/dev/null || true
+	fi
+fi
+
+mkdir -p "$(dirname "$FIFO")" 2>/dev/null || true
+
+if [ ! -p "$FIFO" ]; then
+	if [ "$CREATE" -eq 1 ]; then
+		rm -f "$FIFO"
+		mkfifo -m 0600 "$FIFO"
+	else
+		echo "bootsplashd: missing FIFO: $FIFO" >&2
+		exit 1
+	fi
+fi
+
+if [ -n "$THEME" ]; then
+	logline "INFO theme=$THEME ignored by backend=$EFFECTIVE"
+fi
+if [ "$BACKEND" != "vt" ]; then
+	logline "INFO backend=$BACKEND not implemented; using vt"
+fi
+
+logline "INFO start backend=$EFFECTIVE fifo=$FIFO console=$CONSOLE"
+
+exec 3<>"$FIFO"
+
+cleanup() {
+	exec 3<&- 3>&- 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+STATUS_MSG="ready"
+STATUS_PCT="0"
+paint
+
+while IFS= read -r line <&3; do
+	line=$(printf '%s' "$line" | tr -d '\r')
+	[ -n "$line" ] || continue
+
+	logline "RX $line"
+
+	case "$line" in
+	QUIT)
+		STATUS_MSG="quit"
+		paint
+		logline "INFO exit reason=QUIT"
+		exit 0
+		;;
+	VERBOSE)
+		STATUS_MSG="verbose"
+		paint
+		logline "INFO exit reason=VERBOSE"
+		exit 0
+		;;
+	PROGRESS\ *)
+		STATUS_PCT=${line#PROGRESS }
+		paint
+		;;
+	MSG\ *)
+		STATUS_MSG=${line#MSG }
+		paint
+		;;
+	PING)
+		logline "INFO pong"
+		;;
+	*)
+		logline "WARN unknown: $line"
+		;;
+	esac
+done
+
+logline "INFO exit reason=EOF"
+exit 0
