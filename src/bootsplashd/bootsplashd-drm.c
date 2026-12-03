@@ -39,6 +39,7 @@ static int progress_target;
 static float progress_display;
 static int create_fifo = 1;
 static FILE *logfp;
+static const char *exit_reason = "QUIT";
 
 static void
 logline(const char *fmt, ...)
@@ -235,10 +236,16 @@ smooth_progress(float dt)
 static int
 handle_line(char *line)
 {
-	if (strncmp(line, "QUIT", 4) == 0)
+	if (strncmp(line, "QUIT", 4) == 0) {
+		logline("RX QUIT");
+		exit_reason = "QUIT";
 		return 1;
-	if (strncmp(line, "VERBOSE", 7) == 0)
+	}
+	if (strncmp(line, "VERBOSE", 7) == 0) {
+		logline("RX VERBOSE");
+		exit_reason = "VERBOSE";
 		return 1;
+	}
 	if (strncmp(line, "PROGRESS ", 9) == 0) {
 		progress_target = atoi(line + 9);
 		if (progress_target < 0)
@@ -388,10 +395,13 @@ main(int argc, char **argv)
 		float dt;
 
 		while (SDL_PollEvent(&ev)) {
-			if (ev.type == SDL_QUIT)
+			if (ev.type == SDL_QUIT) {
+				exit_reason = "QUIT";
 				done = 1;
+			}
 			if (ev.type == SDL_KEYDOWN && ev.key.keysym.sym == SDLK_ESCAPE) {
-				logline("INFO exit reason=VERBOSE (Esc)");
+				exit_reason = "VERBOSE";
+				logline("INFO Esc → VERBOSE handoff");
 				done = 1;
 			}
 		}
@@ -437,8 +447,13 @@ main(int argc, char **argv)
 		}
 	}
 
-	logline("INFO exit reason=QUIT cleanup display=%.1f target=%d",
-	    progress_display, progress_target);
+	/* One black frame before dropping KMSDRM master — cleaner handoff to Ly. */
+	if (ren != NULL) {
+		SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
+		SDL_RenderClear(ren);
+		SDL_RenderPresent(ren);
+	}
+
 	if (fifo_fd >= 0)
 		close(fifo_fd);
 	if (scene)
@@ -451,6 +466,8 @@ main(int argc, char **argv)
 		SDL_DestroyWindow(win);
 	IMG_Quit();
 	SDL_Quit();
+	logline("INFO exit reason=%s drm_released=1 display=%.1f target=%d",
+	    exit_reason, progress_display, progress_target);
 
 	free(fifo_path);
 	free(log_path);

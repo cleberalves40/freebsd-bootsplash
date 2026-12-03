@@ -2,7 +2,7 @@
 
 Agente userspace leve de bootsplash para FreeBSD (UEFI + `vt`), no espírito de um Plymouth minimalista: progresso via FIFO após `mountroot`, com primeiro entregável em **texto na vt** e backend DRM/PNG depois.
 
-**Status:** Fase 2 / PR-5 — progresso `rc` real (marcos). Default enable=NO.
+**Status:** Fase 3 / PR-6a — handoff limpo pré-Ly. Default enable=NO.
 
 | | |
 |---|---|
@@ -25,6 +25,7 @@ Agente userspace leve de bootsplash para FreeBSD (UEFI + `vt`), no espírito de 
 ./tests/bootsplashd-vt-smoke.sh
 ./tests/drm-build-smoke.sh
 ./tests/rc-progress-smoke.sh
+./tests/handoff-smoke.sh
 ```
 
 ## Install (continua desabilitado)
@@ -69,9 +70,9 @@ tests/          smokes + guia manual
 
 ## Roadmap de PRs
 
-1. **PR-0…PR-4:** docs, protocolo, tema, vt, DRM — merged (Test #1 / #2).
-2. **PR-5** (atual): marcos `rc` reais (`bootsplash_m_*`) + watchdog — **gate do Test #3**.
-3. **PR-6:** handoff limpo pré-Ly + opt-in desktop.
+1. **PR-0…PR-5:** docs, protocolo, tema, vt, DRM, marcos rc — merged (Test #1–#3).
+2. **PR-6a** (atual): handoff DRM limpo pré-Ly — **gate do Test #4**.
+3. **PR-6b:** opt-in em `desktop-wayland-hypr` (depois).
 
 ## Host de referência
 

@@ -664,12 +664,18 @@ Estratégia: cada PR independentemente revisável/mergeável; o **Test Plan #1**
 - **Dependências:** PR-3 (idealmente PR-4)
 - **Descrição:** Instrumentação reversível para poucos serviços (NETWORKING, dbus, seatd) + `QUIT` explícito em `bootsplash_m_done` (`BEFORE: LOGIN`). Sem wrappers nos `rc.d` de terceiros.
 
-### PR-6 — Handoff DM + opt-in desktop
+### PR-6a — Handoff limpo pré-Ly
 
-- **Título:** `feat: quit limpo pré-Ly + opt-in em desktop-wayland-hypr`
-- **Arquivos/componentes:** liberação DRM master; eventual `quit` helper explícito; PR irmão no repo desktop (pkg/fetch do `freebsd-bootsplash`)
+- **Título:** `feat: quit limpo pré-Ly (DRM handoff)`
+- **Arquivos/componentes:** teardown DRM (frame preto + `SDL_Quit`); `tools/bootsplash-quit.sh`; sync curto em `bootsplash_m_done` antes de `LOGIN`
 - **Dependências:** PR-4, PR-5
-- **Descrição:** Reduz conflito com seatd/Ly; opt-in no instalador Wayland **somente aqui** — bootsplash permanece não obrigatório. Sem shutdown splash neste PR.
+- **Descrição:** Reduz corrida com getty Ly (`ttyv1`). Sem shutdown splash. **Opt-in `desktop-wayland-hypr` adiado (PR-6b).**
+
+### PR-6b — Opt-in desktop (depois)
+
+- **Título:** `feat: opt-in freebsd-bootsplash em desktop-wayland-hypr`
+- **Arquivos/componentes:** PR irmão no repo desktop (pkg/fetch); enable continua default NO
+- **Dependências:** PR-6a
 
 ---
 

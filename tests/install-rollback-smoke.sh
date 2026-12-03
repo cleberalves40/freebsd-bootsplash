@@ -33,6 +33,7 @@ RCCONF="$DEST/usr/local/etc/rc.conf.d/bootsplash"
 MANIFEST="$DEST/usr/local/share/freebsd-bootsplash/install-manifest.txt"
 EMIT="$DEST/usr/local/libexec/freebsd-bootsplash/bootsplash-emit.sh"
 WATCHDOG="$DEST/usr/local/libexec/freebsd-bootsplash/bootsplash-rc-watchdog.sh"
+QUITTOOL="$DEST/usr/local/libexec/freebsd-bootsplash/bootsplash-quit.sh"
 
 [ -f "$THEME" ] || fail "theme.toml not installed"
 [ -x "$CLIENT" ] || fail "bootsplash-client not installed"
@@ -42,6 +43,7 @@ WATCHDOG="$DEST/usr/local/libexec/freebsd-bootsplash/bootsplash-rc-watchdog.sh"
 [ -f "$MANIFEST" ] || fail "manifest missing"
 [ -x "$EMIT" ] || fail "bootsplash-emit.sh not installed"
 [ -x "$WATCHDOG" ] || fail "bootsplash-rc-watchdog.sh not installed"
+[ -x "$QUITTOOL" ] || fail "bootsplash-quit.sh not installed"
 for m in bootsplash_m_net bootsplash_m_dbus bootsplash_m_seatd bootsplash_m_done; do
 	[ -x "$DEST/usr/local/etc/rc.d/$m" ] || fail "rc.d/$m not installed"
 done

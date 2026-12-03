@@ -220,3 +220,24 @@ doas sysrc -f /usr/local/etc/rc.conf.d/bootsplash \
 
 Critério: barra avança nos marcos reais (timing ≠ passos fixos de 2s do fake); orb ok; DRM liberado antes do Ly.
 Rollback: `bootsplash_rc_progress=NO` + `bootsplash_fake_progress=YES`, ou BE âncora.
+
+## PR-6a — handoff pré-Ly (smoke)
+
+```sh
+./tests/handoff-smoke.sh
+./tests/drm-build-smoke.sh
+```
+
+## Test #4 (manual, após PR-6a)
+
+Mesmo enable que Test #3 (`backend=drm`, `rc_progress=YES`, `fake=NO`).
+
+```sh
+doas ./tools/install-dropins.sh   # preserva rc.conf.d
+# reboot — após marcos, frame preto + SDL_Quit antes do getty Ly (ttyv1)
+```
+
+Critério:
+- Log com `RX QUIT` e `drm_released=1`
+- Ly sobe sem disputa óbvia de DRM / freeze na última frame do splash
+- Opcional: Esc durante o splash → saída `VERBOSE`

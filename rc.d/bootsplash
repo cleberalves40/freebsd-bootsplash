@@ -33,7 +33,9 @@ load_rc_config "$name"
 : "${bootsplash_daemon:=/usr/local/libexec/freebsd-bootsplash/bootsplashd}"
 : "${bootsplash_fake:=/usr/local/libexec/freebsd-bootsplash/fake-progress.sh}"
 : "${bootsplash_watchdog:=/usr/local/libexec/freebsd-bootsplash/bootsplash-rc-watchdog.sh}"
+: "${bootsplash_quit:=/usr/local/libexec/freebsd-bootsplash/bootsplash-quit.sh}"
 : "${bootsplash_client:=/usr/local/bin/bootsplash-client}"
+: "${bootsplash_quit_wait_ms:=500}"
 
 pidfile="/var/run/bootsplash.pid"
 fake_pidfile="/var/run/bootsplash-fake.pid"
@@ -138,8 +140,11 @@ bootsplash_start()
 
 bootsplash_stop()
 {
-	# Non-blocking QUIT: open RDWR ourselves so client never hangs if agent is gone.
-	if [ -p "${bootsplash_fifo}" ]; then
+	# Prefer quit helper (FIFO QUIT + brief wait); fallback to raw RDWR write.
+	if [ -x "${bootsplash_quit}" ]; then
+		"${bootsplash_quit}" -f "${bootsplash_fifo}" -c "${bootsplash_client}" \
+			-p "${pidfile}" -w "${bootsplash_quit_wait_ms}" || true
+	elif [ -p "${bootsplash_fifo}" ]; then
 		(
 			exec 3<>"${bootsplash_fifo}"
 			printf 'QUIT\n' >&3

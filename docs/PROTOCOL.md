@@ -22,8 +22,8 @@ O emissor abre o FIFO para escrita; o ouvinte para leitura. Em FreeBSD, abrir um
 |-------|-----------|
 | `PROGRESS <0-100>` | Percentual inteiro. Vt: texto; DRM (PR-4): barra. |
 | `MSG <texto>` | Status legível; resto da linha após o primeiro espaço. |
-| `VERBOSE` | Ouvinte para de “possuir” a saída visual / encerra modo splash. |
-| `QUIT` | Encerra o ouvinte de forma limpa. |
+| `VERBOSE` | Ouvinte para de “possuir” a saída visual / encerra modo splash (Esc no DRM). |
+| `QUIT` | Encerra o ouvinte de forma limpa; DRM faz frame preto + `SDL_Quit` (handoff pré-Ly). |
 | `PING` | Opcional; sink de log registra; health check. |
 
 Exemplos:
