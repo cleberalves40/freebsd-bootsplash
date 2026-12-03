@@ -37,6 +37,8 @@ doas ./tools/install-dropins.sh   # inclui rc.d + bootsplashd; enable=NO
 doas ./tools/rollback.sh
 ```
 
+Pacote overlay: [`sysutils/freebsd-bootsplash`](https://github.com/cleberalves40/freebsd-ports-overlay/tree/main/sysutils/freebsd-bootsplash) (poudriere `-O overlay`).
+
 ### Test #1 (reboot) — só depois do preflight
 
 ```sh
