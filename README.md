@@ -2,7 +2,7 @@
 
 Agente userspace leve de bootsplash para FreeBSD (UEFI + `vt`), no espírito de um Plymouth minimalista: progresso via FIFO após `mountroot`, com primeiro entregável em **texto na vt** e backend DRM/PNG depois.
 
-**Status:** 0.8.0 — Test #1–#5 PASS; marcos fs/devd; port overlay. Default enable=NO.
+**Status:** 0.8.1 — Test #1–#5 PASS; FIFO held before SDL (Test #6 hang fix). Default enable=NO.
 
 | | |
 |---|---|
@@ -28,6 +28,7 @@ Agente userspace leve de bootsplash para FreeBSD (UEFI + `vt`), no espírito de 
 ./tests/rc-progress-smoke.sh
 ./tests/handoff-smoke.sh
 ./tests/theme-parse-smoke.sh
+./tests/client-timeout-smoke.sh
 ```
 
 ## Install (continua desabilitado)
