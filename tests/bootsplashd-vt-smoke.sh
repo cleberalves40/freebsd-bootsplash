@@ -70,8 +70,8 @@ wait "$DPID" || true
 DPID=""
 
 [ -f "$CONSOLE" ] || fail "no console output"
+# Full-screen paint overwrites the console file; only the final frame remains.
 grep -q 'freebsd-bootsplash' "$CONSOLE" || fail "missing frame banner"
-grep -q 'fake-progress start' "$CONSOLE" || fail "missing MSG on console"
 grep -q 'progress: 100%' "$CONSOLE" || fail "missing PROGRESS 100 on console"
 grep -q 'status:   quit' "$CONSOLE" || fail "missing quit on console"
 

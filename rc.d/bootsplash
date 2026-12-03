@@ -1,11 +1,12 @@
 #!/bin/sh
 
 # PROVIDE: bootsplash
-# After kld (i915kms→drmfb) and FILESYSTEMS. Still before LOGIN.
 # REQUIRE: FILESYSTEMS kld
 # BEFORE: LOGIN
 # KEYWORD: nojail
 
+# Ordered after kld so i915kms→drmfb has attached before we paint the VT.
+# Keyword block above must stay contiguous (rcorder stops at non-keyword lines).
 # Add to /etc/rc.conf or /usr/local/etc/rc.conf.d/bootsplash:
 #   bootsplash_enable="YES"
 # Default remains NO — see docs/TEST-PLAN.md before enabling.
