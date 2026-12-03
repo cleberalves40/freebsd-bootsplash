@@ -44,6 +44,18 @@ printf '%s\n' "$out" | grep -q 'freebsd-logo-rev.png' || {
 	echo "$out" >&2
 	exit 1
 }
+# Path must be unquoted (strip_quotes must drop TOML "…" and fgets \n).
+bg_line=$(printf '%s\n' "$out" | grep '^background=' | head -1)
+case "$bg_line" in
+*\"*)
+	echo "FAIL: background still quoted: $bg_line" >&2
+	exit 1
+	;;
+esac
+printf '%s\n' "$bg_line" | grep -qx 'background=/boot/images/freebsd-logo-rev.png' || {
+	echo "FAIL: unexpected background line: $bg_line" >&2
+	exit 1
+}
 
 # Defaults when theme missing
 out2=$("$BIN" -t no-such-theme-xyz --dump-theme)

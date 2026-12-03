@@ -130,7 +130,9 @@ strip_quotes(char *s)
 	while (*s == ' ' || *s == '\t')
 		s++;
 	n = strlen(s);
-	while (n > 0 && (s[n - 1] == ' ' || s[n - 1] == '\t' || s[n - 1] == '\r')) {
+	/* fgets keeps trailing \n; strip it or closing " never matches. */
+	while (n > 0 && (s[n - 1] == ' ' || s[n - 1] == '\t' ||
+	    s[n - 1] == '\r' || s[n - 1] == '\n')) {
 		s[n - 1] = '\0';
 		n--;
 	}
