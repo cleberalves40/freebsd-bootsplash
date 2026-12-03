@@ -59,7 +59,7 @@ done
 "$CLIENT" -f "$FIFO" PING
 
 # Simulated boot progress (ends with QUIT → sink exits)
-"$FAKE" -f "$FIFO" -t 20 -c "$CLIENT"
+"$FAKE" -f "$FIFO" -t 20 -s 0 -c "$CLIENT"
 
 # Wait for sink to exit after QUIT
 i=0
