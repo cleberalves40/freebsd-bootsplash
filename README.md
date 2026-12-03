@@ -11,6 +11,7 @@ Agente userspace leve de bootsplash para FreeBSD (UEFI + `vt`), no espírito de 
 | Design | [`docs/DESIGN.md`](docs/DESIGN.md) |
 | Protocolo | [`docs/PROTOCOL.md`](docs/PROTOCOL.md) |
 | Teste manual | [`docs/TEST-PLAN.md`](docs/TEST-PLAN.md) |
+| Plymouth? | [`docs/PLYMOUTH-PORT-SPIKE.md`](docs/PLYMOUTH-PORT-SPIKE.md) — por que não portar; caminho nativo |
 
 ## O que este projeto é
 
