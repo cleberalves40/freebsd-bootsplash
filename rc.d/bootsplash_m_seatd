@@ -1,0 +1,47 @@
+#!/bin/sh
+
+# PROVIDE: bootsplash_m_seatd
+# REQUIRE: seatd bootsplash_m_dbus
+# KEYWORD: nojail
+
+# PR-5 milestone: emit after seatd when a seatd process is alive. Soft if off.
+
+. /etc/rc.subr
+
+name="bootsplash_m_seatd"
+rcvar="bootsplash_enable"
+
+load_rc_config bootsplash
+load_rc_config "$name"
+
+: "${bootsplash_enable:=NO}"
+: "${bootsplash_rc_progress:=NO}"
+: "${bootsplash_fifo:=/var/run/bootsplash.fifo}"
+: "${bootsplash_client:=/usr/local/bin/bootsplash-client}"
+: "${bootsplash_emit:=/usr/local/libexec/freebsd-bootsplash/bootsplash-emit.sh}"
+
+start_cmd="bootsplash_m_seatd_start"
+stop_cmd=":"
+
+bootsplash_m_seatd_start()
+{
+	checkyesno bootsplash_enable || return 0
+	checkyesno bootsplash_rc_progress || return 0
+
+	if ! pgrep -q seatd 2>/dev/null; then
+		return 0
+	fi
+
+	if [ -x "${bootsplash_emit}" ]; then
+		"${bootsplash_emit}" -f "${bootsplash_fifo}" -c "${bootsplash_client}" \
+			MSG "seatd ready" || true
+		"${bootsplash_emit}" -f "${bootsplash_fifo}" -c "${bootsplash_client}" \
+			PROGRESS 80 || true
+	elif [ -x "${bootsplash_client}" ]; then
+		"${bootsplash_client}" -f "${bootsplash_fifo}" MSG "seatd ready" 2>/dev/null || true
+		"${bootsplash_client}" -f "${bootsplash_fifo}" PROGRESS 80 2>/dev/null || true
+	fi
+	return 0
+}
+
+run_rc_command "$1"

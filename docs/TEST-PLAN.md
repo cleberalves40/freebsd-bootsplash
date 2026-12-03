@@ -199,3 +199,24 @@ O DRM interpola `PROGRESS` a ~60 fps (cena em cache + lerp exponencial + vsync).
 ```
 
 Critério visual: fill contínuo entre os marcos do fake-progress; saída ainda libera DRM.
+
+## PR-5 — progresso rc real (smoke)
+
+```sh
+./tests/rc-progress-smoke.sh
+./tests/install-rollback-smoke.sh
+```
+
+## Test #3 (manual, após PR-5)
+
+BE âncora. Manter `backend=drm`. Trocar a fonte do progresso:
+
+```sh
+doas ./tools/install-dropins.sh   # preserva rc.conf.d existente
+doas sysrc -f /usr/local/etc/rc.conf.d/bootsplash \
+  bootsplash_fake_progress=NO bootsplash_rc_progress=YES
+# reboot — marcos reais (NETWORKING/dbus/seatd) + QUIT antes de LOGIN
+```
+
+Critério: barra avança nos marcos reais (timing ≠ passos fixos de 2s do fake); orb ok; DRM liberado antes do Ly.
+Rollback: `bootsplash_rc_progress=NO` + `bootsplash_fake_progress=YES`, ou BE âncora.

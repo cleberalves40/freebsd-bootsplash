@@ -660,9 +660,9 @@ Estratégia: cada PR independentemente revisável/mergeável; o **Test Plan #1**
 ### PR-5 — Progresso `rc` real (emissores mínimos)
 
 - **Título:** `feat: emissores de progresso rc (Fase 2)`
-- **Arquivos/componentes:** hooks/wrappers drop-in; `bootsplash_fake_progress=NO` path
+- **Arquivos/componentes:** `rc.d/bootsplash_m_{net,dbus,seatd,done}`; `tools/bootsplash-emit.sh`; `tools/bootsplash-rc-watchdog.sh`; `bootsplash_rc_progress` + path `fake_progress=NO`
 - **Dependências:** PR-3 (idealmente PR-4)
-- **Descrição:** Instrumentação reversível para poucos serviços (network, dbus, seatd, dm).
+- **Descrição:** Instrumentação reversível para poucos serviços (NETWORKING, dbus, seatd) + `QUIT` explícito em `bootsplash_m_done` (`BEFORE: LOGIN`). Sem wrappers nos `rc.d` de terceiros.
 
 ### PR-6 — Handoff DM + opt-in desktop
 

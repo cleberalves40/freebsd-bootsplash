@@ -24,16 +24,20 @@ load_rc_config "$name"
 : "${bootsplash_fake_progress:=YES}"
 : "${bootsplash_fake_progress_timeout:=30}"
 : "${bootsplash_fake_progress_step:=2}"
+: "${bootsplash_rc_progress:=NO}"
+: "${bootsplash_rc_progress_timeout:=60}"
 : "${bootsplash_theme:=}"
 : "${bootsplash_image:=/boot/images/freebsd-logo-rev.png}"
 : "${bootsplash_console:=/dev/ttyv0}"
 : "${bootsplash_log:=/var/log/bootsplash.log}"
 : "${bootsplash_daemon:=/usr/local/libexec/freebsd-bootsplash/bootsplashd}"
 : "${bootsplash_fake:=/usr/local/libexec/freebsd-bootsplash/fake-progress.sh}"
+: "${bootsplash_watchdog:=/usr/local/libexec/freebsd-bootsplash/bootsplash-rc-watchdog.sh}"
 : "${bootsplash_client:=/usr/local/bin/bootsplash-client}"
 
 pidfile="/var/run/bootsplash.pid"
 fake_pidfile="/var/run/bootsplash-fake.pid"
+watchdog_pidfile="/var/run/bootsplash-watchdog.pid"
 
 start_cmd="bootsplash_start"
 stop_cmd="bootsplash_stop"
@@ -97,12 +101,12 @@ bootsplash_start()
 		sleep 0.05
 	done
 
+	# Prefer fake-progress when YES (MVP / Test #1–#2). RC milestones are
+	# separate rc.d scripts gated by bootsplash_rc_progress.
 	if checkyesno bootsplash_fake_progress; then
 		if [ ! -x "${bootsplash_fake}" ]; then
 			warn "bootsplash: fake-progress missing; continuing without it"
-			return 0
-		fi
-		if ! /usr/sbin/daemon -p "${fake_pidfile}" -T bootsplash-fake \
+		elif ! /usr/sbin/daemon -p "${fake_pidfile}" -T bootsplash-fake \
 			env BOOTSPLASH_FIFO="${bootsplash_fifo}" \
 			BOOTSPLASH_FAKE_PROGRESS_TIMEOUT="${bootsplash_fake_progress_timeout}" \
 			BOOTSPLASH_FAKE_PROGRESS_STEP="${bootsplash_fake_progress_step}" \
@@ -112,8 +116,20 @@ bootsplash_start()
 			-s "${bootsplash_fake_progress_step}" \
 			-c "${bootsplash_client}"; then
 			warn "bootsplash: failed to launch fake-progress"
-			# Agent already running — still non-fatal.
-			return 0
+		fi
+	elif checkyesno bootsplash_rc_progress; then
+		# Safety QUIT if milestone scripts never finish before LOGIN.
+		if [ ! -x "${bootsplash_watchdog}" ]; then
+			warn "bootsplash: rc-progress watchdog missing; continuing without it"
+		elif ! /usr/sbin/daemon -p "${watchdog_pidfile}" -T bootsplash-watchdog \
+			env BOOTSPLASH_FIFO="${bootsplash_fifo}" \
+			BOOTSPLASH_RC_PROGRESS_TIMEOUT="${bootsplash_rc_progress_timeout}" \
+			BOOTSPLASH_CLIENT="${bootsplash_client}" \
+			"${bootsplash_watchdog}" \
+			-f "${bootsplash_fifo}" \
+			-t "${bootsplash_rc_progress_timeout}" \
+			-c "${bootsplash_client}"; then
+			warn "bootsplash: failed to launch rc-progress watchdog"
 		fi
 	fi
 
@@ -134,6 +150,11 @@ bootsplash_stop()
 	if [ -f "${fake_pidfile}" ]; then
 		pkill -F "${fake_pidfile}" 2>/dev/null || true
 		rm -f "${fake_pidfile}"
+	fi
+
+	if [ -f "${watchdog_pidfile}" ]; then
+		pkill -F "${watchdog_pidfile}" 2>/dev/null || true
+		rm -f "${watchdog_pidfile}"
 	fi
 
 	if [ -f "${pidfile}" ]; then
