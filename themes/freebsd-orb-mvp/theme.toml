@@ -10,12 +10,13 @@ background = "/boot/images/freebsd-logo-rev.png"
 # Alternate brand strip (optional, unused until DRM compositor supports it):
 # brand = "/boot/images/freebsd-brand-rev.png"
 
-# Progress bar geometry (fraction of framebuffer or pixels — DRM backend decides).
+# Progress bar + MSG geometry (fraction of framebuffer — DRM backend).
 # Single source of truth (no progress.json).
 bar_x = 0.25
 bar_y = 0.78
 bar_w = 0.50
 bar_h = 0.02
+msg_y = 0.72
 
 [colors]
 bar_fg = "#c01010"

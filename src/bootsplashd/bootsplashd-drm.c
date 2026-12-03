@@ -1,12 +1,12 @@
 /*
- * bootsplashd-drm — SDL2 KMSDRM backend for freebsd-bootsplash (PR-4 / Test #2).
- * Draws FreeBSD orb PNG + progress bar; reads FIFO protocol.
- * Progress fill is interpolated every frame to avoid stepwise flicker.
- * On QUIT/VERBOSE: SDL_Quit() releases DRM.
+ * bootsplashd-drm — SDL2 KMSDRM backend for freebsd-bootsplash (PR-7).
+ * Theme.toml geometry/colors, FreeBSD orb PNG, smooth progress bar, on-screen MSG
+ * (SDL2_ttf + DejaVu), fade-out handoff before SDL_Quit releases DRM.
  */
 
 #include <SDL.h>
 #include <SDL_image.h>
+#include <SDL_ttf.h>
 
 #include <errno.h>
 #include <fcntl.h>
@@ -23,23 +23,37 @@
 #define DEFAULT_FIFO "/var/run/bootsplash.fifo"
 #define DEFAULT_LOG "/var/log/bootsplash.log"
 #define DEFAULT_BG "/boot/images/freebsd-logo-rev.png"
+#define DEFAULT_FONT "/usr/local/share/fonts/dejavu/DejaVuSans.ttf"
 
-/* Exponential smoothing rate (higher = snappier). */
 #define PROGRESS_SMOOTH_HZ 6.0f
-/* Cap linear catch-up so long jumps still look continuous. */
 #define PROGRESS_MAX_PCT_PER_SEC 45.0f
-/* Max time to ease the bar to 100% after QUIT before forcing exit. */
 #define DRAIN_MAX_MS 2000
+#define FADE_MS 500
+#define MSG_FONT_PT 28
+
+struct theme_cfg {
+	float bar_x, bar_y, bar_w, bar_h;
+	float msg_y;
+	Uint8 bar_fg_r, bar_fg_g, bar_fg_b;
+	Uint8 bar_bg_r, bar_bg_g, bar_bg_b;
+	Uint8 msg_fg_r, msg_fg_g, msg_fg_b;
+	char *background;
+};
 
 static char *fifo_path;
 static char *log_path;
 static char *bg_path;
+static char *theme_name;
+static char *font_path;
 static char *msg_text;
 static int progress_target;
 static float progress_display;
 static int create_fifo = 1;
+static int dump_theme_only;
+static int msg_dirty = 1;
 static FILE *logfp;
 static const char *exit_reason = "QUIT";
+static struct theme_cfg theme;
 
 static void
 logline(const char *fmt, ...)
@@ -68,8 +82,145 @@ static void
 usage(void)
 {
 	fprintf(stderr,
-	    "usage: bootsplashd-drm [-f fifo] [-l log] [-i background.png] [--no-create]\n");
+	    "usage: bootsplashd-drm [-f fifo] [-l log] [-i background.png]\n"
+	    "         [-t theme] [-F font.ttf] [--dump-theme] [--no-create]\n");
 	exit(1);
+}
+
+static void
+theme_defaults(struct theme_cfg *t)
+{
+	t->bar_x = 0.25f;
+	t->bar_y = 0.78f;
+	t->bar_w = 0.50f;
+	t->bar_h = 0.02f;
+	t->msg_y = 0.72f;
+	t->bar_fg_r = 192;
+	t->bar_fg_g = 16;
+	t->bar_fg_b = 16;
+	t->bar_bg_r = 32;
+	t->bar_bg_g = 32;
+	t->bar_bg_b = 32;
+	t->msg_fg_r = 0xca;
+	t->msg_fg_g = 0xd8;
+	t->msg_fg_b = 0xd9;
+	t->background = NULL;
+}
+
+static int
+parse_hex_rgb(const char *s, Uint8 *r, Uint8 *g, Uint8 *b)
+{
+	unsigned int rv, gv, bv;
+
+	if (s == NULL || s[0] != '#' || strlen(s) < 7)
+		return -1;
+	if (sscanf(s + 1, "%02x%02x%02x", &rv, &gv, &bv) != 3)
+		return -1;
+	*r = (Uint8)rv;
+	*g = (Uint8)gv;
+	*b = (Uint8)bv;
+	return 0;
+}
+
+static char *
+strip_quotes(char *s)
+{
+	size_t n;
+
+	while (*s == ' ' || *s == '\t')
+		s++;
+	n = strlen(s);
+	while (n > 0 && (s[n - 1] == ' ' || s[n - 1] == '\t' || s[n - 1] == '\r')) {
+		s[n - 1] = '\0';
+		n--;
+	}
+	if (n >= 2 && s[0] == '"' && s[n - 1] == '"') {
+		s[n - 1] = '\0';
+		s++;
+	}
+	return s;
+}
+
+static const char *
+resolve_theme_toml(const char *name)
+{
+	static char path[512];
+
+	if (name == NULL || name[0] == '\0')
+		return NULL;
+	if (strchr(name, '/') != NULL) {
+		snprintf(path, sizeof(path), "%s", name);
+		if (access(path, R_OK) == 0)
+			return path;
+		snprintf(path, sizeof(path), "%s/theme.toml", name);
+		if (access(path, R_OK) == 0)
+			return path;
+		return NULL;
+	}
+	snprintf(path, sizeof(path),
+	    "/usr/local/share/freebsd-bootsplash/themes/%s/theme.toml", name);
+	if (access(path, R_OK) == 0)
+		return path;
+	snprintf(path, sizeof(path), "themes/%s/theme.toml", name);
+	if (access(path, R_OK) == 0)
+		return path;
+	return NULL;
+}
+
+static void
+load_theme_file(const char *path, struct theme_cfg *t)
+{
+	FILE *fp;
+	char line[512];
+	char *eq, *key, *val;
+
+	fp = fopen(path, "r");
+	if (fp == NULL) {
+		logline("WARN theme open %s: %s", path, strerror(errno));
+		return;
+	}
+	logline("INFO theme file=%s", path);
+	while (fgets(line, sizeof(line), fp) != NULL) {
+		char *p = line;
+
+		while (*p == ' ' || *p == '\t')
+			p++;
+		if (*p == '\0' || *p == '#' || *p == '[')
+			continue;
+		eq = strchr(p, '=');
+		if (eq == NULL)
+			continue;
+		*eq = '\0';
+		key = p;
+		val = strip_quotes(eq + 1);
+		/* trim key */
+		{
+			char *ke = key + strlen(key);
+			while (ke > key && (ke[-1] == ' ' || ke[-1] == '\t'))
+				*--ke = '\0';
+		}
+		if (strcmp(key, "background") == 0) {
+			free(t->background);
+			t->background = strdup(val);
+		} else if (strcmp(key, "bar_x") == 0) {
+			t->bar_x = strtof(val, NULL);
+		} else if (strcmp(key, "bar_y") == 0) {
+			t->bar_y = strtof(val, NULL);
+		} else if (strcmp(key, "bar_w") == 0) {
+			t->bar_w = strtof(val, NULL);
+		} else if (strcmp(key, "bar_h") == 0) {
+			t->bar_h = strtof(val, NULL);
+		} else if (strcmp(key, "msg_y") == 0) {
+			t->msg_y = strtof(val, NULL);
+		} else if (strcmp(key, "bar_fg") == 0) {
+			parse_hex_rgb(val, &t->bar_fg_r, &t->bar_fg_g, &t->bar_fg_b);
+		} else if (strcmp(key, "bar_bg") == 0) {
+			parse_hex_rgb(val, &t->bar_bg_r, &t->bar_bg_g, &t->bar_bg_b);
+		} else if (strcmp(key, "msg_fg") == 0) {
+			parse_hex_rgb(val, &t->msg_fg_r, &t->msg_fg_g, &t->msg_fg_b);
+		}
+	}
+	fclose(fp);
 }
 
 static int
@@ -112,19 +263,14 @@ ensure_fifo(void)
 static void
 bar_geometry(int win_w, int win_h, SDL_Rect *bar_bg)
 {
-	bar_bg->x = (int)(win_w * 0.25f);
-	bar_bg->y = (int)(win_h * 0.78f);
-	bar_bg->w = (int)(win_w * 0.50f);
-	bar_bg->h = (int)(win_h * 0.02f);
+	bar_bg->x = (int)(win_w * theme.bar_x);
+	bar_bg->y = (int)(win_h * theme.bar_y);
+	bar_bg->w = (int)(win_w * theme.bar_w);
+	bar_bg->h = (int)(win_h * theme.bar_h);
 	if (bar_bg->h < 8)
 		bar_bg->h = 8;
 }
 
-/*
- * Build a static scene (black + orb + empty bar track) once.
- * Each frame only composites that texture and the fill — avoids re-clear
- * flicker and repeated logo scaling.
- */
 static SDL_Texture *
 build_scene(SDL_Renderer *ren, SDL_Texture *logo, int win_w, int win_h)
 {
@@ -165,17 +311,40 @@ build_scene(SDL_Renderer *ren, SDL_Texture *logo, int win_w, int win_h)
 	}
 
 	bar_geometry(win_w, win_h, &bar_bg);
-	SDL_SetRenderDrawColor(ren, 32, 32, 32, 255);
+	SDL_SetRenderDrawColor(ren, theme.bar_bg_r, theme.bar_bg_g, theme.bar_bg_b, 255);
 	SDL_RenderFillRect(ren, &bar_bg);
 
 	SDL_SetRenderTarget(ren, NULL);
 	return scene;
 }
 
-static void
-paint(SDL_Renderer *ren, SDL_Texture *scene, int win_w, int win_h, float pct)
+static SDL_Texture *
+render_msg_texture(SDL_Renderer *ren, TTF_Font *font)
 {
-	SDL_Rect bar_bg, bar_fg;
+	SDL_Surface *surf;
+	SDL_Texture *tex;
+	SDL_Color fg;
+
+	if (font == NULL || msg_text == NULL || msg_text[0] == '\0')
+		return NULL;
+	fg.r = theme.msg_fg_r;
+	fg.g = theme.msg_fg_g;
+	fg.b = theme.msg_fg_b;
+	fg.a = 255;
+	surf = TTF_RenderUTF8_Blended(font, msg_text, fg);
+	if (surf == NULL)
+		return NULL;
+	tex = SDL_CreateTextureFromSurface(ren, surf);
+	SDL_FreeSurface(surf);
+	return tex;
+}
+
+static void
+paint(SDL_Renderer *ren, SDL_Texture *scene, SDL_Texture *msg_tex,
+    int win_w, int win_h, float pct)
+{
+	SDL_Rect bar_bg, bar_fg, msg_dst;
+	int tw = 0, th = 0;
 
 	if (pct < 0.0f)
 		pct = 0.0f;
@@ -188,7 +357,8 @@ paint(SDL_Renderer *ren, SDL_Texture *scene, int win_w, int win_h, float pct)
 		SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
 		SDL_RenderClear(ren);
 		bar_geometry(win_w, win_h, &bar_bg);
-		SDL_SetRenderDrawColor(ren, 32, 32, 32, 255);
+		SDL_SetRenderDrawColor(ren, theme.bar_bg_r, theme.bar_bg_g,
+		    theme.bar_bg_b, 255);
 		SDL_RenderFillRect(ren, &bar_bg);
 	}
 
@@ -196,11 +366,20 @@ paint(SDL_Renderer *ren, SDL_Texture *scene, int win_w, int win_h, float pct)
 	bar_fg = bar_bg;
 	bar_fg.w = (int)(bar_bg.w * (pct / 100.0f) + 0.5f);
 	if (bar_fg.w > 0) {
-		SDL_SetRenderDrawColor(ren, 192, 16, 16, 255);
+		SDL_SetRenderDrawColor(ren, theme.bar_fg_r, theme.bar_fg_g,
+		    theme.bar_fg_b, 255);
 		SDL_RenderFillRect(ren, &bar_fg);
 	}
 
-	(void)msg_text;
+	if (msg_tex != NULL) {
+		SDL_QueryTexture(msg_tex, NULL, NULL, &tw, &th);
+		msg_dst.w = tw;
+		msg_dst.h = th;
+		msg_dst.x = (win_w - tw) / 2;
+		msg_dst.y = (int)(win_h * theme.msg_y);
+		SDL_RenderCopy(ren, msg_tex, NULL, &msg_dst);
+	}
+
 	SDL_RenderPresent(ren);
 }
 
@@ -222,7 +401,6 @@ smooth_progress(float dt)
 		return;
 	}
 
-	/* Exponential ease toward target, capped in %/s for long jumps. */
 	alpha = 1.0f - expf(-PROGRESS_SMOOTH_HZ * dt);
 	max_step = PROGRESS_MAX_PCT_PER_SEC * dt;
 	delta *= alpha;
@@ -258,6 +436,7 @@ handle_line(char *line)
 	if (strncmp(line, "MSG ", 4) == 0) {
 		free(msg_text);
 		msg_text = strdup(line + 4);
+		msg_dirty = 1;
 		logline("RX MSG %s", msg_text ? msg_text : "");
 		return 0;
 	}
@@ -275,6 +454,63 @@ now_ms(void)
 	return SDL_GetTicks64();
 }
 
+static void
+fade_out(SDL_Renderer *ren, SDL_Texture *scene, SDL_Texture *msg_tex,
+    int win_w, int win_h, float pct)
+{
+	Uint64 start = now_ms();
+	Uint64 t;
+	int alpha;
+
+	logline("INFO fade_ms=%d", FADE_MS);
+	SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+	for (;;) {
+		SDL_Rect bar_bg, bar_fg, msg_dst;
+		int tw = 0, th = 0;
+
+		t = now_ms() - start;
+		if (t >= FADE_MS)
+			break;
+		alpha = (int)((t * 255) / FADE_MS);
+		if (alpha > 255)
+			alpha = 255;
+
+		if (scene != NULL)
+			SDL_RenderCopy(ren, scene, NULL, NULL);
+		else {
+			SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
+			SDL_RenderClear(ren);
+		}
+		bar_geometry(win_w, win_h, &bar_bg);
+		SDL_SetRenderDrawColor(ren, theme.bar_bg_r, theme.bar_bg_g,
+		    theme.bar_bg_b, 255);
+		SDL_RenderFillRect(ren, &bar_bg);
+		bar_fg = bar_bg;
+		bar_fg.w = (int)(bar_bg.w * (pct / 100.0f) + 0.5f);
+		if (bar_fg.w > 0) {
+			SDL_SetRenderDrawColor(ren, theme.bar_fg_r, theme.bar_fg_g,
+			    theme.bar_fg_b, 255);
+			SDL_RenderFillRect(ren, &bar_fg);
+		}
+		if (msg_tex != NULL) {
+			SDL_QueryTexture(msg_tex, NULL, NULL, &tw, &th);
+			msg_dst.w = tw;
+			msg_dst.h = th;
+			msg_dst.x = (win_w - tw) / 2;
+			msg_dst.y = (int)(win_h * theme.msg_y);
+			SDL_RenderCopy(ren, msg_tex, NULL, &msg_dst);
+		}
+		SDL_SetRenderDrawColor(ren, 0, 0, 0, (Uint8)alpha);
+		SDL_RenderFillRect(ren, NULL);
+		SDL_RenderPresent(ren);
+		SDL_Delay(8);
+	}
+	SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
+	SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
+	SDL_RenderClear(ren);
+	SDL_RenderPresent(ren);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -282,7 +518,9 @@ main(int argc, char **argv)
 	SDL_Renderer *ren = NULL;
 	SDL_Texture *logo = NULL;
 	SDL_Texture *scene = NULL;
+	SDL_Texture *msg_tex = NULL;
 	SDL_Surface *surf = NULL;
+	TTF_Font *font = NULL;
 	int fifo_fd = -1;
 	int done = 0;
 	int win_w = 0, win_h = 0;
@@ -292,10 +530,13 @@ main(int argc, char **argv)
 	Uint64 last_ms;
 	Uint64 drain_start_ms = 0;
 	int draining = 0;
+	const char *toml;
 
+	theme_defaults(&theme);
 	fifo_path = strdup(DEFAULT_FIFO);
 	log_path = strdup(DEFAULT_LOG);
 	bg_path = strdup(DEFAULT_BG);
+	font_path = strdup(DEFAULT_FONT);
 	msg_text = strdup("ready");
 	progress_target = 0;
 	progress_display = 0.0f;
@@ -310,6 +551,14 @@ main(int argc, char **argv)
 		} else if ((strcmp(argv[i], "-i") == 0 || strcmp(argv[i], "--image") == 0) && i + 1 < argc) {
 			free(bg_path);
 			bg_path = strdup(argv[++i]);
+		} else if ((strcmp(argv[i], "-t") == 0 || strcmp(argv[i], "--theme") == 0) && i + 1 < argc) {
+			free(theme_name);
+			theme_name = strdup(argv[++i]);
+		} else if ((strcmp(argv[i], "-F") == 0 || strcmp(argv[i], "--font") == 0) && i + 1 < argc) {
+			free(font_path);
+			font_path = strdup(argv[++i]);
+		} else if (strcmp(argv[i], "--dump-theme") == 0) {
+			dump_theme_only = 1;
 		} else if (strcmp(argv[i], "--no-create") == 0) {
 			create_fifo = 0;
 		} else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
@@ -319,6 +568,37 @@ main(int argc, char **argv)
 		}
 	}
 
+	if (theme_name != NULL) {
+		toml = resolve_theme_toml(theme_name);
+		if (toml != NULL)
+			load_theme_file(toml, &theme);
+		else
+			logline("WARN theme not found: %s", theme_name);
+	}
+	if (theme.background != NULL && theme.background[0] != '\0') {
+		free(bg_path);
+		bg_path = strdup(theme.background);
+	}
+
+	if (dump_theme_only) {
+		printf("background=%s\n", bg_path ? bg_path : "");
+		printf("bar_x=%.4f bar_y=%.4f bar_w=%.4f bar_h=%.4f msg_y=%.4f\n",
+		    theme.bar_x, theme.bar_y, theme.bar_w, theme.bar_h, theme.msg_y);
+		printf("bar_fg=#%02x%02x%02x bar_bg=#%02x%02x%02x msg_fg=#%02x%02x%02x\n",
+		    theme.bar_fg_r, theme.bar_fg_g, theme.bar_fg_b,
+		    theme.bar_bg_r, theme.bar_bg_g, theme.bar_bg_b,
+		    theme.msg_fg_r, theme.msg_fg_g, theme.msg_fg_b);
+		printf("font=%s\n", font_path ? font_path : "");
+		free(fifo_path);
+		free(log_path);
+		free(bg_path);
+		free(theme_name);
+		free(font_path);
+		free(msg_text);
+		free(theme.background);
+		return 0;
+	}
+
 	setenv("SDL_VIDEODRIVER", "KMSDRM", 1);
 	unsetenv("WAYLAND_DISPLAY");
 	unsetenv("DISPLAY");
@@ -326,7 +606,8 @@ main(int argc, char **argv)
 	if (ensure_fifo() != 0)
 		return 2;
 
-	logline("INFO start backend=drm fifo=%s image=%s smooth=1", fifo_path, bg_path);
+	logline("INFO start backend=drm fifo=%s image=%s theme=%s smooth=1 msg=1 fade_ms=%d",
+	    fifo_path, bg_path, theme_name ? theme_name : "-", FADE_MS);
 
 	if (SDL_Init(SDL_INIT_VIDEO) != 0) {
 		logline("ERR SDL_Init: %s", SDL_GetError());
@@ -337,12 +618,23 @@ main(int argc, char **argv)
 		SDL_Quit();
 		return 3;
 	}
+	if (TTF_Init() != 0) {
+		logline("WARN TTF_Init: %s (MSG disabled)", TTF_GetError());
+	} else {
+		font = TTF_OpenFont(font_path, MSG_FONT_PT);
+		if (font == NULL)
+			logline("WARN TTF_OpenFont %s: %s (MSG disabled)",
+			    font_path, TTF_GetError());
+	}
 
 	win = SDL_CreateWindow("freebsd-bootsplash",
 	    SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED,
 	    0, 0, SDL_WINDOW_FULLSCREEN_DESKTOP);
 	if (win == NULL) {
 		logline("ERR SDL_CreateWindow: %s", SDL_GetError());
+		if (font)
+			TTF_CloseFont(font);
+		TTF_Quit();
 		IMG_Quit();
 		SDL_Quit();
 		return 3;
@@ -355,6 +647,9 @@ main(int argc, char **argv)
 	if (ren == NULL) {
 		logline("ERR SDL_CreateRenderer: %s", SDL_GetError());
 		SDL_DestroyWindow(win);
+		if (font)
+			TTF_CloseFont(font);
+		TTF_Quit();
 		IMG_Quit();
 		SDL_Quit();
 		return 3;
@@ -385,7 +680,9 @@ main(int argc, char **argv)
 	}
 
 	last_ms = now_ms();
-	paint(ren, scene, win_w, win_h, progress_display);
+	msg_tex = render_msg_texture(ren, font);
+	msg_dirty = 0;
+	paint(ren, scene, msg_tex, win_w, win_h, progress_display);
 
 	while (!done) {
 		SDL_Event ev;
@@ -408,7 +705,6 @@ main(int argc, char **argv)
 
 		pfd.fd = fifo_fd;
 		pfd.events = POLLIN;
-		/* Short poll so we keep animating ~60fps even without FIFO traffic. */
 		n = poll(&pfd, (fifo_fd >= 0) ? 1 : 0, 8);
 		if (n > 0 && (pfd.revents & POLLIN)) {
 			char tmp[256];
@@ -419,7 +715,6 @@ main(int argc, char **argv)
 					if (tmp[j] == '\n' || buflen >= sizeof(buf) - 1) {
 						buf[buflen] = '\0';
 						if (buflen > 0 && handle_line(buf)) {
-							/* Let the bar ease to 100% before exit. */
 							if (!draining) {
 								draining = 1;
 								drain_start_ms = now_ms();
@@ -434,11 +729,18 @@ main(int argc, char **argv)
 			}
 		}
 
+		if (msg_dirty) {
+			if (msg_tex)
+				SDL_DestroyTexture(msg_tex);
+			msg_tex = render_msg_texture(ren, font);
+			msg_dirty = 0;
+		}
+
 		t = now_ms();
 		dt = (float)(t - last_ms) / 1000.0f;
 		last_ms = t;
 		smooth_progress(dt);
-		paint(ren, scene, win_w, win_h, progress_display);
+		paint(ren, scene, msg_tex, win_w, win_h, progress_display);
 
 		if (draining) {
 			if (fabsf(progress_display - (float)progress_target) < 0.2f ||
@@ -447,15 +749,13 @@ main(int argc, char **argv)
 		}
 	}
 
-	/* One black frame before dropping KMSDRM master — cleaner handoff to Ly. */
-	if (ren != NULL) {
-		SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
-		SDL_RenderClear(ren);
-		SDL_RenderPresent(ren);
-	}
+	if (ren != NULL)
+		fade_out(ren, scene, msg_tex, win_w, win_h, progress_display);
 
 	if (fifo_fd >= 0)
 		close(fifo_fd);
+	if (msg_tex)
+		SDL_DestroyTexture(msg_tex);
 	if (scene)
 		SDL_DestroyTexture(scene);
 	if (logo)
@@ -464,6 +764,9 @@ main(int argc, char **argv)
 		SDL_DestroyRenderer(ren);
 	if (win)
 		SDL_DestroyWindow(win);
+	if (font)
+		TTF_CloseFont(font);
+	TTF_Quit();
 	IMG_Quit();
 	SDL_Quit();
 	logline("INFO exit reason=%s drm_released=1 display=%.1f target=%d",
@@ -472,7 +775,10 @@ main(int argc, char **argv)
 	free(fifo_path);
 	free(log_path);
 	free(bg_path);
+	free(theme_name);
+	free(font_path);
 	free(msg_text);
+	free(theme.background);
 	if (logfp)
 		fclose(logfp);
 	return 0;

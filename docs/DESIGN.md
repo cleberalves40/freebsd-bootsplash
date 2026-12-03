@@ -678,6 +678,13 @@ Estratégia: cada PR independentemente revisável/mergeável; o **Test Plan #1**
 - **Dependências:** PR-6a
 - **PR desktop:** https://github.com/cleberalves40/desktop-wayland-hypr/pull/1 (VERSION 0.4.0)
 
+### PR-7 — Tema DRM + MSG + fade
+
+- **Título:** `feat: theme.toml + on-screen MSG + fade-out (DRM)`
+- **Arquivos/componentes:** parse `theme.toml` no `bootsplashd-drm`; `SDL2_ttf` + DejaVu; fade ~500 ms no handoff; `--dump-theme` smoke
+- **Dependências:** PR-4+
+- **Descrição:** Aproxima UX estilo Plymouth no agente nativo (ver `PLYMOUTH-PORT-SPIKE.md`).
+
 ---
 
 *Fim do design draft rev. 4 — MVP FreeBSD bootsplash testável.*

@@ -2,7 +2,7 @@
 
 Agente userspace leve de bootsplash para FreeBSD (UEFI + `vt`), no espírito de um Plymouth minimalista: progresso via FIFO após `mountroot`, com primeiro entregável em **texto na vt** e backend DRM/PNG depois.
 
-**Status:** Fase 3 / PR-6b — opt-in desktop disponível. Default enable=NO.
+**Status:** PR-7 — tema DRM + MSG + fade. Default enable=NO.
 
 | | |
 |---|---|
@@ -27,6 +27,7 @@ Agente userspace leve de bootsplash para FreeBSD (UEFI + `vt`), no espírito de 
 ./tests/drm-build-smoke.sh
 ./tests/rc-progress-smoke.sh
 ./tests/handoff-smoke.sh
+./tests/theme-parse-smoke.sh
 ```
 
 ## Install (continua desabilitado)
@@ -71,8 +72,8 @@ tests/          smokes + guia manual
 
 ## Roadmap de PRs
 
-1. **PR-0…PR-6a:** docs, protocolo, tema, vt, DRM, marcos rc, handoff Ly — merged (Test #1–#4).
-2. **PR-6b:** opt-in em [`desktop-wayland-hypr`](https://github.com/cleberalves40/desktop-wayland-hypr) via `--bootsplash` (enable permanece NO).
+1. **PR-0…PR-6b:** MVP + handoff + opt-in desktop — merged (Test #1–#4).
+2. **PR-7** (atual): `theme.toml` no DRM, MSG (SDL2_ttf/DejaVu), fade-out — **gate do Test #5**.
 
 ```sh
 # no checkout do desktop:
