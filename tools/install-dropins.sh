@@ -165,7 +165,8 @@ if [ -x "$ROOT/src/bootsplashd/bootsplashd-drm" ]; then
 fi
 
 for f in fake-progress.sh fifo-log-sink.sh install-dropins.sh rollback.sh \
-	bootsplash-emit.sh bootsplash-rc-watchdog.sh bootsplash-quit.sh; do
+	bootsplash-emit.sh bootsplash-rc-watchdog.sh bootsplash-quit.sh \
+	bootsplash-shutdown.sh; do
 	[ -f "$ROOT/tools/$f" ] || {
 		echo "install-dropins: missing tools/$f" >&2
 		exit 1
@@ -176,7 +177,8 @@ done
 # rc.d scripts (not enabled — rc.conf.d keeps enable=NO)
 install_file 0755 "$ROOT/rc.d/bootsplash" "$BASE/etc/rc.d/bootsplash"
 for m in bootsplash_m_fs bootsplash_m_devd bootsplash_m_net \
-	bootsplash_m_dbus bootsplash_m_seatd bootsplash_m_done; do
+	bootsplash_m_dbus bootsplash_m_seatd bootsplash_m_done \
+	bootsplash_shutdown; do
 	[ -f "$ROOT/rc.d/$m" ] || {
 		echo "install-dropins: missing rc.d/$m" >&2
 		exit 1
@@ -258,6 +260,7 @@ else
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/bootsplash-emit.sh"
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/bootsplash-rc-watchdog.sh"
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/bootsplash-quit.sh"
+		echo "FILE $PREFIX/libexec/freebsd-bootsplash/bootsplash-shutdown.sh"
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/install-dropins.sh"
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/rollback.sh"
 		echo "FILE $PREFIX/etc/rc.d/bootsplash"
@@ -267,6 +270,7 @@ else
 		echo "FILE $PREFIX/etc/rc.d/bootsplash_m_dbus"
 		echo "FILE $PREFIX/etc/rc.d/bootsplash_m_seatd"
 		echo "FILE $PREFIX/etc/rc.d/bootsplash_m_done"
+		echo "FILE $PREFIX/etc/rc.d/bootsplash_shutdown"
 		if [ "$INSTALL_RC_CONF" -eq 1 ]; then
 			echo "FILE $PREFIX/etc/rc.conf.d/bootsplash"
 		fi

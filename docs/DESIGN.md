@@ -691,7 +691,14 @@ Estratégia: cada PR independentemente revisável/mergeável; o **Test Plan #1**
 - **Título:** `feat: marcos fs/devd + port sysutils/freebsd-bootsplash`
 - **Arquivos/componentes:** `rc.d/bootsplash_m_{fs,devd}`; escada 20/30; install/rollback/smoke; docs Test #5/#6; port no `freebsd-ports-overlay`
 - **Dependências:** PR-5+
-- **Descrição:** Preenche o início da barra (FILESYSTEMS → devd) antes de NETWORKING; empacota no overlay poudriere. GELI/shutdown continuam fora.
+- **Descrição:** Preenche o início da barra (FILESYSTEMS → devd) antes de NETWORKING; empacota no overlay poudriere. GELI continua fora.
+
+### PR-9 — Spike shutdown splash (L1)
+
+- **Título:** `spike: shutdown splash vt opt-in (L1)`
+- **Arquivos/componentes:** `docs/SHUTDOWN-SPIKE.md`; `tools/bootsplash-shutdown.sh`; `rc.d/bootsplash_shutdown` (`KEYWORD: shutdown`); sample `bootsplash_shutdown=NO`
+- **Dependências:** PR-3+
+- **Descrição:** Camada L0 = loader `shutdown_splash` (Fase 0). L1 = vt userspace no `rc.shutdown` (protótipo). L2 DRM adiado. Default OFF.
 
 ---
 

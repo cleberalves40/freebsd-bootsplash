@@ -45,9 +45,12 @@ QUITTOOL="$DEST/usr/local/libexec/freebsd-bootsplash/bootsplash-quit.sh"
 [ -x "$WATCHDOG" ] || fail "bootsplash-rc-watchdog.sh not installed"
 [ -x "$QUITTOOL" ] || fail "bootsplash-quit.sh not installed"
 for m in bootsplash_m_fs bootsplash_m_devd bootsplash_m_net \
-	bootsplash_m_dbus bootsplash_m_seatd bootsplash_m_done; do
+	bootsplash_m_dbus bootsplash_m_seatd bootsplash_m_done \
+	bootsplash_shutdown; do
 	[ -x "$DEST/usr/local/etc/rc.d/$m" ] || fail "rc.d/$m not installed"
 done
+[ -x "$DEST/usr/local/libexec/freebsd-bootsplash/bootsplash-shutdown.sh" ] || \
+	fail "bootsplash-shutdown.sh not installed"
 grep -q 'bootsplash_enable="NO"' "$RCCONF" || fail "enable is not NO"
 grep -q 'bootsplash_rc_progress="NO"' "$RCCONF" || fail "rc_progress sample is not NO"
 grep -q 'background = "/boot/images/freebsd-logo-rev.png"' "$THEME" || fail "orb path missing in theme"

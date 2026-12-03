@@ -269,6 +269,36 @@ Critério: texto MSG na splash; cores/geometria do `theme.toml`; log com `fade_m
 - 0.7.0 bar-only por aspas no path do `theme.toml` (`fgets` `\n`); corrigido em **0.7.1** (PR #13).
 - Reboot de validação 0.7.1: `image=/boot/images/freebsd-logo-rev.png` sem aspas, sem `WARN IMG_Load`.
 
+## Fase 0 — quiet PNG no loader (manual, desacoplado do agente)
+
+**Incompatível com o agente DRM no mesmo boot** (`boot_mute` + DRM = risco de tela preta). Testar isolado.
+
+```sh
+BE_ANCORA="pre-bootsplash-fase0-quiet-$(date +%Y%m%d%H%M)"
+doas bectl create "$BE_ANCORA"
+doas cp -a /usr/local/etc/rc.conf.d/bootsplash /usr/local/etc/rc.conf.d/bootsplash.bak-pre-fase0
+doas sysrc -f /usr/local/etc/rc.conf.d/bootsplash bootsplash_enable=NO
+doas tee /boot/loader.conf.d/bootsplash-quiet.conf <<'EOF'
+boot_mute="YES"
+splash="/boot/images/freebsd-logo-rev.png"
+shutdown_splash="/boot/images/freebsd-logo-rev.png"
+EOF
+# reboot — orb quiet no loader; no poweroff, shutdown_splash
+```
+
+Critério: logo PNG no boot (mute); no shutdown/reboot seguinte, `shutdown_splash` no desligar.
+
+Reverter (obrigatório antes de voltar ao agente):
+
+```sh
+doas rm -f /boot/loader.conf.d/bootsplash-quiet.conf
+doas sysrc -f /usr/local/etc/rc.conf.d/bootsplash bootsplash_enable=YES
+# ou restaurar: doas cp -a .../bootsplash.bak-pre-fase0 .../bootsplash
+# reboot
+```
+
+Emergência: `doas bectl activate "$BE_ANCORA" && reboot`.
+
 ## PR-8 — marcos fs/devd (smoke)
 
 ```sh

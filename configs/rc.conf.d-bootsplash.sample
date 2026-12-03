@@ -14,3 +14,8 @@ bootsplash_fake_progress_timeout="30"
 bootsplash_fake_progress_step="2"
 bootsplash_console="/dev/ttyv0"         # vt only — never Ly's ttyv1
 # bootsplash_log="/var/log/bootsplash.log"
+# Spike L1 shutdown splash (docs/SHUTDOWN-SPIKE.md) — keep NO until tested:
+bootsplash_shutdown="NO"
+# bootsplash_shutdown_backend="vt"      # vt recommended; drm|auto experimental
+# bootsplash_shutdown_hold_sec="6"
+# bootsplash_shutdown_msg="Shutting down..."

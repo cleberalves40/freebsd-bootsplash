@@ -1,0 +1,56 @@
+#!/bin/sh
+
+# PROVIDE: bootsplash_shutdown
+# REQUIRE: LOGIN
+# KEYWORD: shutdown nojail
+
+# Spike L1: on rc.shutdown stop, show a short vt splash (opt-in).
+# Does nothing on boot start. See docs/SHUTDOWN-SPIKE.md.
+
+. /etc/rc.subr
+
+name="bootsplash_shutdown"
+rcvar="bootsplash_shutdown"
+
+load_rc_config bootsplash
+load_rc_config "$name"
+
+: "${bootsplash_enable:=NO}"
+: "${bootsplash_shutdown:=NO}"
+: "${bootsplash_shutdown_backend:=vt}"
+: "${bootsplash_shutdown_hold_sec:=6}"
+: "${bootsplash_shutdown_msg:=Shutting down...}"
+: "${bootsplash_fifo:=/var/run/bootsplash.fifo}"
+: "${bootsplash_console:=/dev/ttyv0}"
+: "${bootsplash_log:=/var/log/bootsplash.log}"
+: "${bootsplash_daemon:=/usr/local/libexec/freebsd-bootsplash/bootsplashd}"
+: "${bootsplash_client:=/usr/local/bin/bootsplash-client}"
+: "${bootsplash_shutdown_tool:=/usr/local/libexec/freebsd-bootsplash/bootsplash-shutdown.sh}"
+
+start_cmd=":"
+stop_cmd="bootsplash_shutdown_stop"
+
+bootsplash_shutdown_stop()
+{
+	checkyesno bootsplash_enable || return 0
+	checkyesno bootsplash_shutdown || return 0
+
+	if [ ! -x "${bootsplash_shutdown_tool}" ]; then
+		warn "bootsplash_shutdown: missing ${bootsplash_shutdown_tool}"
+		return 0
+	fi
+
+	# Dedicated FIFO so we do not fight a leftover boot agent FIFO.
+	"${bootsplash_shutdown_tool}" \
+		-f /var/run/bootsplash-shutdown.fifo \
+		-b "${bootsplash_shutdown_backend}" \
+		-l "${bootsplash_log}" \
+		-o "${bootsplash_console}" \
+		-c "${bootsplash_client}" \
+		-d "${bootsplash_daemon}" \
+		-w "${bootsplash_shutdown_hold_sec}" \
+		-m "${bootsplash_shutdown_msg}" || true
+	return 0
+}
+
+run_rc_command "$1"
