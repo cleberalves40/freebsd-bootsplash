@@ -2,13 +2,14 @@
 
 Plano completo: [`../docs/TEST-PLAN.md`](../docs/TEST-PLAN.md).
 
-## Estado atual (PR-1)
+## Estado atual (PR-2)
 
 ```sh
 ./tests/protocol-smoke.sh
+./tests/install-rollback-smoke.sh
 ```
 
-FIFO + `bootsplash-client` + `fake-progress` + sink log-only. Sem DRM, sem reboot, sem `rc.d`.
+Protocolo + install/rollback em `DESTDIR`. Sem DRM, sem reboot, sem `rc.d` de boot.
 
 Ainda **não** há `bootsplashd` — Test #1 de boot só após a PR-3.
 
