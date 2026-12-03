@@ -67,7 +67,7 @@ Entregar um **primeiro teste manual** que prove: (1) agente sobe cedo o bastante
 
 - Prompt gráfico GELI / senha de disco.
 - Polimento de handoff para Wayland/Ly (fade, seamless seat) — PR-6.
-- Port completo de temas Plymouth / motor de script Plymouth.
+- Port completo de temas Plymouth / motor de script Plymouth. Ver estudo formal: [`PLYMOUTH-PORT-SPIKE.md`](PLYMOUTH-PORT-SPIKE.md).
 - Loader BIOS/legacy / VBE; caminho só UEFI + `vt`.
 - Animação in-kernel no `vt(4)` (GIF spinner upstream) como dependência do MVP.
 - Integração em `desktop-wayland-hypr` antes da PR-6 (opt-in via pkg/fetch depois; nunca obrigatória em PR-0…PR-3).
