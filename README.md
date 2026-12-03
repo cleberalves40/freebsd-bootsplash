@@ -2,7 +2,7 @@
 
 Agente userspace leve de bootsplash para FreeBSD (UEFI + `vt`), no espírito de um Plymouth minimalista: progresso via FIFO após `mountroot`, com primeiro entregável em **texto na vt** e backend DRM/PNG depois.
 
-**Status:** PR-7 — tema DRM + MSG + fade. Default enable=NO.
+**Status:** 0.8.0 — Test #1–#5 PASS; marcos fs/devd; port overlay. Default enable=NO.
 
 | | |
 |---|---|
@@ -65,7 +65,7 @@ configs/        samples (enable NO)
 themes/         freebsd-orb-mvp (metadata → /boot/images)
 src/client/     bootsplash-client
 src/bootsplashd/ bootsplashd (vt + DRM)
-rc.d/           bootsplash + bootsplash_m_* (marcos PR-5)
+rc.d/           bootsplash + bootsplash_m_* (marcos PR-5/PR-8)
 tools/          fake-progress, emit, watchdog, install, rollback
 tests/          smokes + guia manual
 ```
@@ -73,12 +73,13 @@ tests/          smokes + guia manual
 ## Roadmap de PRs
 
 1. **PR-0…PR-6b:** MVP + handoff + opt-in desktop — merged (Test #1–#4).
-2. **PR-7** (atual): `theme.toml` no DRM, MSG (SDL2_ttf/DejaVu), fade-out — **gate do Test #5**.
+2. **PR-7:** `theme.toml` + MSG + fade — Test #5 PASS (0.7.x; quote-strip 0.7.1).
+3. **PR-8** (atual): marcos `bootsplash_m_{fs,devd}` (20/30) + docs; port `sysutils/freebsd-bootsplash` no overlay.
 
 ```sh
 # no checkout do desktop:
-sudo sh ./install.sh --user YOU --bootsplash --dry-run
-sudo sh ./install.sh --user YOU --bootsplash
+doas sh ./install.sh --user YOU --bootsplash --dry-run
+doas sh ./install.sh --user YOU --bootsplash
 ```
 
 ## Host de referência

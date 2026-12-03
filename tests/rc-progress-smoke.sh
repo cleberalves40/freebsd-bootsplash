@@ -42,7 +42,11 @@ while [ "$i" -lt 50 ]; do
 	sleep 0.05
 done
 
-# --- emit helper round-trip ---
+# --- emit helper round-trip (PR-5 + PR-8 ladder) ---
+"$EMIT" -f "$FIFO" -c "$CLIENT" MSG "filesystems ready"
+"$EMIT" -f "$FIFO" -c "$CLIENT" PROGRESS 20
+"$EMIT" -f "$FIFO" -c "$CLIENT" MSG "devd ready"
+"$EMIT" -f "$FIFO" -c "$CLIENT" PROGRESS 30
 "$EMIT" -f "$FIFO" -c "$CLIENT" MSG "networking ready"
 "$EMIT" -f "$FIFO" -c "$CLIENT" PROGRESS 40
 "$EMIT" -f "$FIFO" -c "$CLIENT" MSG "dbus ready"
@@ -56,6 +60,10 @@ done
 wait "$SPID" || true
 SPID=""
 
+grep -q 'RX MSG filesystems ready' "$LOG" || fail "missing fs MSG"
+grep -q 'RX PROGRESS 20' "$LOG" || fail "missing PROGRESS 20"
+grep -q 'RX MSG devd ready' "$LOG" || fail "missing devd MSG"
+grep -q 'RX PROGRESS 30' "$LOG" || fail "missing PROGRESS 30"
 grep -q 'RX MSG networking ready' "$LOG" || fail "missing net MSG"
 grep -q 'RX PROGRESS 40' "$LOG" || fail "missing PROGRESS 40"
 grep -q 'RX MSG dbus ready' "$LOG" || fail "missing dbus MSG"

@@ -684,6 +684,14 @@ Estratégia: cada PR independentemente revisável/mergeável; o **Test Plan #1**
 - **Arquivos/componentes:** parse `theme.toml` no `bootsplashd-drm`; `SDL2_ttf` + DejaVu; fade ~500 ms no handoff; `--dump-theme` smoke
 - **Dependências:** PR-4+
 - **Descrição:** Aproxima UX estilo Plymouth no agente nativo (ver `PLYMOUTH-PORT-SPIKE.md`).
+- **Status:** merged; Test #5 PASS (0.7.1 quote-strip).
+
+### PR-8 — Marcos early + port overlay
+
+- **Título:** `feat: marcos fs/devd + port sysutils/freebsd-bootsplash`
+- **Arquivos/componentes:** `rc.d/bootsplash_m_{fs,devd}`; escada 20/30; install/rollback/smoke; docs Test #5/#6; port no `freebsd-ports-overlay`
+- **Dependências:** PR-5+
+- **Descrição:** Preenche o início da barra (FILESYSTEMS → devd) antes de NETWORKING; empacota no overlay poudriere. GELI/shutdown continuam fora.
 
 ---
 

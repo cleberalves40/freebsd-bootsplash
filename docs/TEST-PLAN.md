@@ -262,3 +262,22 @@ doas pkg install -y sdl2_ttf dejavu   # se ainda não instalados
 ```
 
 Critério: texto MSG na splash; cores/geometria do `theme.toml`; log com `fade_ms=` e `drm_released=1`.
+
+### Test #5 verdict (host laptop)
+
+- **PASS** (2026-12-03): orb + barra + MSG + fade visual; log `msg=1` `fade_ms=500` `drm_released=1`.
+- 0.7.0 bar-only por aspas no path do `theme.toml` (`fgets` `\n`); corrigido em **0.7.1** (PR #13).
+- Reboot de validação 0.7.1: `image=/boot/images/freebsd-logo-rev.png` sem aspas, sem `WARN IMG_Load`.
+
+## PR-8 — marcos fs/devd (smoke)
+
+```sh
+./tests/rc-progress-smoke.sh
+./tests/install-rollback-smoke.sh
+```
+
+Escada: fs 20 → devd 30 → net 40 → dbus 60 → seatd 80 → done 100.
+
+## Test #6 (manual, após PR-8) — rascunho
+
+Mesmo enable que Test #5. Critério: MSG `filesystems ready` / `devd ready` no splash e no log antes de networking.

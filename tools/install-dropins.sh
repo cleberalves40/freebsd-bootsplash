@@ -175,7 +175,8 @@ done
 
 # rc.d scripts (not enabled — rc.conf.d keeps enable=NO)
 install_file 0755 "$ROOT/rc.d/bootsplash" "$BASE/etc/rc.d/bootsplash"
-for m in bootsplash_m_net bootsplash_m_dbus bootsplash_m_seatd bootsplash_m_done; do
+for m in bootsplash_m_fs bootsplash_m_devd bootsplash_m_net \
+	bootsplash_m_dbus bootsplash_m_seatd bootsplash_m_done; do
 	[ -f "$ROOT/rc.d/$m" ] || {
 		echo "install-dropins: missing rc.d/$m" >&2
 		exit 1
@@ -260,6 +261,8 @@ else
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/install-dropins.sh"
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/rollback.sh"
 		echo "FILE $PREFIX/etc/rc.d/bootsplash"
+		echo "FILE $PREFIX/etc/rc.d/bootsplash_m_fs"
+		echo "FILE $PREFIX/etc/rc.d/bootsplash_m_devd"
 		echo "FILE $PREFIX/etc/rc.d/bootsplash_m_net"
 		echo "FILE $PREFIX/etc/rc.d/bootsplash_m_dbus"
 		echo "FILE $PREFIX/etc/rc.d/bootsplash_m_seatd"

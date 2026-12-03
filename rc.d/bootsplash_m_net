@@ -1,10 +1,11 @@
 #!/bin/sh
 
 # PROVIDE: bootsplash_m_net
-# REQUIRE: NETWORKING bootsplash
+# REQUIRE: NETWORKING bootsplash bootsplash_m_devd
 # KEYWORD: nojail
 
 # PR-5 milestone: emit after NETWORKING. Non-fatal; no-op unless rc_progress=YES.
+# PR-8: also waits for bootsplash_m_devd so early MSG order stays monotonic.
 
 . /etc/rc.subr
 
