@@ -2,10 +2,10 @@
 
 # PROVIDE: bootsplash_m_fs
 # REQUIRE: FILESYSTEMS bootsplash
-# BEFORE: NETWORKING
 # KEYWORD: nojail
 
 # PR-8 milestone: emit after FILESYSTEMS. Non-fatal; no-op unless rc_progress=YES.
+# No BEFORE NETWORKING — a blocked emit must never stall networking (Test #6).
 
 . /etc/rc.subr
 

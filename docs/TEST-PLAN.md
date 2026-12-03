@@ -284,5 +284,6 @@ Mesmo enable que Test #5. Critério: MSG `filesystems ready` / `devd ready` no s
 
 ### Test #6 verdict (host laptop)
 
-- **FAIL** (2026-12-03, 0.8.0): boot congelou; CTRL+C para continuar. Causa: `bootsplashd-drm` só abria o FIFO **depois** do `SDL_Init`; `bootsplash_m_fs` (BEFORE NETWORKING) escrevia sem reader → write bloqueava o `rc`.
-- **Fix 0.8.1:** abrir FIFO RDWR antes do SDL; `bootsplash-client` com timeout de escrita (~2s). Smoke: `./tests/client-timeout-smoke.sh`.
+- **FAIL** (2026-12-03, 0.8.0): boot congelou; CTRL+C para continuar. Causa: `bootsplash_m_fs` (BEFORE NETWORKING) escrevia o FIFO sem reader (DRM ainda em `SDL_Init`) → write bloqueava o `rc`.
+- **0.8.1:** client com timeout de escrita + tentativa de abrir FIFO antes do SDL. Reboot seguinte: **sem splash e sem linhas novas no log** (agente sumiu). FIFO-before-SDL revertido.
+- **Fix 0.8.2:** client timeout mantido; emit com retries curtos; `m_fs` sem `BEFORE NETWORKING`; `m_net`/`m_done` sem REQUIRE hard de fs/devd; breadcrumbs no `rc.d` + dispatcher. Marcos fs/devd opcionais.

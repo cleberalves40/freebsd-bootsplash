@@ -110,11 +110,18 @@ run_drm_once() {
 		return 3
 	fi
 	resolve_image_from_theme "$THEME"
+	ts=$(date '+%Y-%m-%dT%H:%M:%S' 2>/dev/null || echo unknown)
+	printf '%s INFO dispatcher invoking drm theme=%s image=%s\n' \
+		"$ts" "${THEME:-}" "$IMAGE" >>"$LOG" 2>/dev/null || true
 	if [ -n "$THEME" ]; then
 		"$DRM" -f "$FIFO" -l "$LOG" -i "$IMAGE" -t "$THEME" $NO_CREATE
 	else
 		"$DRM" -f "$FIFO" -l "$LOG" -i "$IMAGE" $NO_CREATE
 	fi
+	rc=$?
+	ts=$(date '+%Y-%m-%dT%H:%M:%S' 2>/dev/null || echo unknown)
+	printf '%s INFO dispatcher drm exit rc=%s\n' "$ts" "$rc" >>"$LOG" 2>/dev/null || true
+	return "$rc"
 }
 
 case "$BACKEND" in
