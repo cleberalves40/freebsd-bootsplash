@@ -127,6 +127,7 @@ Esperado: `PASS: protocol-smoke (...)`.
 - [x] `src/client/bootsplash-client` executável
 - [x] `tools/fifo-log-sink.sh` e `tools/fake-progress.sh` executáveis
 - [x] Smoke passa no host (`./tests/protocol-smoke.sh`)
+
 ## PR-2 — tema + install/rollback
 
 Sem reboot / sem enable:
