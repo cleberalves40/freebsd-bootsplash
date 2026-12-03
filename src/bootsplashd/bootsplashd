@@ -111,10 +111,10 @@ EOF
 		logline "WARN paint fail console=$CONSOLE"
 	fi
 
-	# Machine-readable status for post-boot verification (no TTY side effects).
-	status_file=/var/run/bootsplash.status
-	printf 'msg=%s\npct=%s\nconsole=%s\n' "$STATUS_MSG" "$STATUS_PCT" "$CONSOLE" \
-		>"$status_file" 2>/dev/null || true
+	# Machine-readable status beside the log (works in smoke without root).
+	status_file=$(dirname "$LOG")/bootsplash.status
+	{ printf 'msg=%s\npct=%s\nconsole=%s\n' "$STATUS_MSG" "$STATUS_PCT" "$CONSOLE" \
+		>"$status_file"; } 2>/dev/null || true
 }
 if [ ! -d "$(dirname "$FIFO")" ]; then
 	if [ "$(dirname "$FIFO")" = "/var/run" ]; then
