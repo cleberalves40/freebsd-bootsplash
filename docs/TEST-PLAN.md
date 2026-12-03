@@ -127,3 +127,16 @@ Esperado: `PASS: protocol-smoke (...)`.
 - [x] `src/client/bootsplash-client` executável
 - [x] `tools/fifo-log-sink.sh` e `tools/fake-progress.sh` executáveis
 - [x] Smoke passa no host (`./tests/protocol-smoke.sh`)
+## PR-2 — tema + install/rollback
+
+Sem reboot / sem enable:
+
+```sh
+./tests/install-rollback-smoke.sh
+```
+
+- [x] `themes/freebsd-orb-mvp/theme.toml` → `/boot/images/freebsd-logo-rev.png`
+- [x] `tools/install-dropins.sh` instala com `bootsplash_enable=NO`
+- [x] Sem `--quiet-png` por padrão (incompatível com Test #1)
+- [x] `tools/rollback.sh` remove via manifest (+ `sysrc` no sistema vivo)
+- [x] Smoke DESTDIR passa
