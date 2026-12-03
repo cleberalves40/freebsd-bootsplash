@@ -187,3 +187,15 @@ doas sysrc -f /usr/local/etc/rc.conf.d/bootsplash \
 ```
 
 Rollback: `bootsplash_enable=NO` ou BE âncora.
+
+## Retest — barra de progresso suave (0.4.1)
+
+Após Test #2 (orb + barra visíveis), o preenchimento saltava em degraus e “flickerava”.
+O DRM interpola `PROGRESS` a ~60 fps (cena em cache + lerp exponencial + vsync).
+
+```sh
+# já instalado com backend=drm; só precisa do binário 0.4.1+
+# reboot — a barra deve preencher de forma contínua, sem saltos bruscos
+```
+
+Critério visual: fill contínuo entre os marcos do fake-progress; saída ainda libera DRM.

@@ -5,7 +5,7 @@ PREFIX ?= /usr/local
 BINDIR ?= $(PREFIX)/libexec/freebsd-bootsplash
 
 SDL_CFLAGS ?= -I$(PREFIX)/include/SDL2 -D_REENTRANT -D_THREAD_SAFE
-SDL_LIBS ?= -L$(PREFIX)/lib -lSDL2 -lSDL2_image -Wl,-rpath,$(PREFIX)/lib
+SDL_LIBS ?= -L$(PREFIX)/lib -lSDL2 -lSDL2_image -lm -Wl,-rpath,$(PREFIX)/lib
 
 CFLAGS ?= -O2 -Wall -Wextra -I$(PREFIX)/include
 CFLAGS += $(SDL_CFLAGS)
