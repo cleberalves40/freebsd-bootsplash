@@ -193,18 +193,18 @@ if [ "$INSTALL_RC_CONF" -eq 1 ]; then
 	RCCONF_D="$BASE/etc/rc.conf.d"
 	run mkdir -p "$RCCONF_D"
 	dest="$RCCONF_D/bootsplash"
+	wrote_sample=0
 	if [ -e "$dest" ] && [ "$DRY_RUN" -eq 0 ]; then
-		# Preserve local edits: only install if missing or identical to sample intent
+		# Preserve local edits (including enable=YES on a test host).
 		echo "install-dropins: keeping existing $dest (not overwriting)"
 	else
 		install_file 0644 "$SAMPLE" "$dest"
+		wrote_sample=1
 	fi
-	# Belt-and-suspenders: ensure enable is NO in the file we just wrote
-	if [ "$DRY_RUN" -eq 0 ] && [ -f "$dest" ]; then
+	# Only force enable=NO on a freshly installed sample — never clobber a kept file.
+	if [ "$DRY_RUN" -eq 0 ] && [ "$wrote_sample" -eq 1 ] && [ -f "$dest" ]; then
 		if grep -q '^bootsplash_enable=' "$dest"; then
-			# rewrite enable line to NO without touching other keys via temp
 			tmp=$(mktemp)
-			# sed portable: FreeBSD sed -i requires backup suffix or -i ''
 			sed 's/^bootsplash_enable=.*/bootsplash_enable="NO"/' "$dest" >"$tmp"
 			install -m 0644 "$tmp" "$dest"
 			rm -f "$tmp"
