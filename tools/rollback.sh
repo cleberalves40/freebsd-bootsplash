@@ -130,6 +130,8 @@ else
 	rm_path "$BASE/bin/bootsplash-client"
 	rm_path "$BASE/libexec/freebsd-bootsplash"
 	rm_path "$BASE/etc/rc.d/bootsplash"
+	rm_path "$BASE/etc/rc.d/bootsplash_m_fs"
+	rm_path "$BASE/etc/rc.d/bootsplash_m_devd"
 	rm_path "$BASE/etc/rc.d/bootsplash_m_net"
 	rm_path "$BASE/etc/rc.d/bootsplash_m_dbus"
 	rm_path "$BASE/etc/rc.d/bootsplash_m_seatd"

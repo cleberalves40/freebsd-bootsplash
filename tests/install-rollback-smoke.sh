@@ -44,7 +44,8 @@ QUITTOOL="$DEST/usr/local/libexec/freebsd-bootsplash/bootsplash-quit.sh"
 [ -x "$EMIT" ] || fail "bootsplash-emit.sh not installed"
 [ -x "$WATCHDOG" ] || fail "bootsplash-rc-watchdog.sh not installed"
 [ -x "$QUITTOOL" ] || fail "bootsplash-quit.sh not installed"
-for m in bootsplash_m_net bootsplash_m_dbus bootsplash_m_seatd bootsplash_m_done; do
+for m in bootsplash_m_fs bootsplash_m_devd bootsplash_m_net \
+	bootsplash_m_dbus bootsplash_m_seatd bootsplash_m_done; do
 	[ -x "$DEST/usr/local/etc/rc.d/$m" ] || fail "rc.d/$m not installed"
 done
 grep -q 'bootsplash_enable="NO"' "$RCCONF" || fail "enable is not NO"

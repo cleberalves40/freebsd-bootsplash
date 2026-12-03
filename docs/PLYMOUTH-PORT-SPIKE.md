@@ -102,8 +102,8 @@ Manter loader quiet opcional + `freebsd-bootsplash` 0.6.0. Sem estudo de port co
 | Experiência “tipo Gentoo/Plymouth” | Loader PNG | `freebsd-bootsplash` 0.6.0 | Plymouth port completo |
 |------------------------------------|------------|----------------------------|-------------------------|
 | Logo quiet no kernel | Sim | Sim (opcional Fase 0) | Sim (via initrd) |
-| Animação / tema rico | Não | Parcial (orb+barra; tema expansível) | Sim |
-| Progresso de serviços | Não | Sim (marcos rc) | Sim |
+| Animação / tema rico | Não | Parcial (orb+barra+MSG+fade 0.7+) | Sim |
+| Progresso de serviços | Não | Sim (marcos rc fs→done) | Sim |
 | Splash *antes* de montar root | Limitado | Não | Sim (initrd) |
 | Prompt GELI/LUKS gráfico | Não | Não (adiado) | Sim no Linux |
 | Handoff DM limpo | N/A | Sim (Test #4) | Sim (com units) |

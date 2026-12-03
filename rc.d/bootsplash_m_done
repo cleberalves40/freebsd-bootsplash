@@ -1,12 +1,13 @@
 #!/bin/sh
 
 # PROVIDE: bootsplash_m_done
-# REQUIRE: bootsplash_m_net bootsplash_m_dbus bootsplash_m_seatd
+# REQUIRE: bootsplash_m_fs bootsplash_m_devd bootsplash_m_net bootsplash_m_dbus bootsplash_m_seatd
 # BEFORE: LOGIN
 # KEYWORD: nojail
 
 # PR-5/PR-6 final milestone: PROGRESS 100 + QUIT before LOGIN, then brief wait
 # for DRM teardown so getty Ly does not race the KMS master.
+# PR-8: also waits for early fs/devd milestones.
 
 . /etc/rc.subr
 
