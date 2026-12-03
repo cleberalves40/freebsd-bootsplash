@@ -165,7 +165,7 @@ if [ -x "$ROOT/src/bootsplashd/bootsplashd-drm" ]; then
 fi
 
 for f in fake-progress.sh fifo-log-sink.sh install-dropins.sh rollback.sh \
-	bootsplash-emit.sh bootsplash-rc-watchdog.sh; do
+	bootsplash-emit.sh bootsplash-rc-watchdog.sh bootsplash-quit.sh; do
 	[ -f "$ROOT/tools/$f" ] || {
 		echo "install-dropins: missing tools/$f" >&2
 		exit 1
@@ -256,6 +256,7 @@ else
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/fifo-log-sink.sh"
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/bootsplash-emit.sh"
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/bootsplash-rc-watchdog.sh"
+		echo "FILE $PREFIX/libexec/freebsd-bootsplash/bootsplash-quit.sh"
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/install-dropins.sh"
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/rollback.sh"
 		echo "FILE $PREFIX/etc/rc.d/bootsplash"

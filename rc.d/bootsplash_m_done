@@ -5,7 +5,8 @@
 # BEFORE: LOGIN
 # KEYWORD: nojail
 
-# PR-5 final milestone: PROGRESS 100 + QUIT before LOGIN (explicit emitter, not quit_on=LOGIN).
+# PR-5/PR-6 final milestone: PROGRESS 100 + QUIT before LOGIN, then brief wait
+# for DRM teardown so getty Ly does not race the KMS master.
 
 . /etc/rc.subr
 
@@ -20,6 +21,9 @@ load_rc_config "$name"
 : "${bootsplash_fifo:=/var/run/bootsplash.fifo}"
 : "${bootsplash_client:=/usr/local/bin/bootsplash-client}"
 : "${bootsplash_emit:=/usr/local/libexec/freebsd-bootsplash/bootsplash-emit.sh}"
+: "${bootsplash_quit:=/usr/local/libexec/freebsd-bootsplash/bootsplash-quit.sh}"
+: "${bootsplash_pidfile:=/var/run/bootsplash.pid}"
+: "${bootsplash_quit_wait_ms:=1500}"
 
 start_cmd="bootsplash_m_done_start"
 stop_cmd=":"
@@ -34,11 +38,17 @@ bootsplash_m_done_start()
 			MSG "boot milestones done" || true
 		"${bootsplash_emit}" -f "${bootsplash_fifo}" -c "${bootsplash_client}" \
 			PROGRESS 100 || true
-		"${bootsplash_emit}" -f "${bootsplash_fifo}" -c "${bootsplash_client}" \
-			QUIT || true
 	elif [ -x "${bootsplash_client}" ]; then
 		"${bootsplash_client}" -f "${bootsplash_fifo}" MSG "boot milestones done" 2>/dev/null || true
 		"${bootsplash_client}" -f "${bootsplash_fifo}" PROGRESS 100 2>/dev/null || true
+	fi
+
+	if [ -x "${bootsplash_quit}" ]; then
+		"${bootsplash_quit}" -f "${bootsplash_fifo}" -c "${bootsplash_client}" \
+			-p "${bootsplash_pidfile}" -w "${bootsplash_quit_wait_ms}" || true
+	elif [ -x "${bootsplash_emit}" ]; then
+		"${bootsplash_emit}" -f "${bootsplash_fifo}" -c "${bootsplash_client}" QUIT || true
+	elif [ -x "${bootsplash_client}" ]; then
 		"${bootsplash_client}" -f "${bootsplash_fifo}" QUIT 2>/dev/null || true
 	fi
 	return 0
