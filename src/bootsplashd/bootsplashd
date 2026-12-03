@@ -87,9 +87,21 @@ logline() {
 }
 
 console_write() {
-	# Write one line to the console device/file; ignore EIO on headless.
-	printf '%s\n' "$*" >>"$CONSOLE" 2>/dev/null || \
-		printf '%s\n' "$*" >/dev/console 2>/dev/null || true
+	# Blank line + banner so messages stand out among rc noise.
+	# Mirror to ttyv0/console only when CONSOLE is a real VT device (not smoke files).
+	msg=$1
+	line=$(printf '\n>>> %s\n' "$msg")
+	printf '%s' "$line" >>"$CONSOLE" 2>/dev/null || true
+	case "$CONSOLE" in
+	/dev/console|/dev/ttyv*)
+		if [ "$CONSOLE" != "/dev/ttyv0" ]; then
+			printf '%s' "$line" >>/dev/ttyv0 2>/dev/null || true
+		fi
+		if [ "$CONSOLE" != "/dev/console" ]; then
+			printf '%s' "$line" >>/dev/console 2>/dev/null || true
+		fi
+		;;
+	esac
 }
 
 # Fallback FIFO if /var/run missing (should not happen after FILESYSTEMS).

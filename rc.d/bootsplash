@@ -21,8 +21,9 @@ load_rc_config "$name"
 : "${bootsplash_fifo:=/var/run/bootsplash.fifo}"
 : "${bootsplash_fake_progress:=YES}"
 : "${bootsplash_fake_progress_timeout:=20}"
+: "${bootsplash_fake_progress_step:=2}"
 : "${bootsplash_theme:=}"
-: "${bootsplash_console:=/dev/console}"
+: "${bootsplash_console:=/dev/ttyv0}"
 : "${bootsplash_log:=/var/log/bootsplash.log}"
 : "${bootsplash_daemon:=/usr/local/libexec/freebsd-bootsplash/bootsplashd}"
 : "${bootsplash_fake:=/usr/local/libexec/freebsd-bootsplash/fake-progress.sh}"
@@ -101,9 +102,11 @@ bootsplash_start()
 		if ! /usr/sbin/daemon -p "${fake_pidfile}" -T bootsplash-fake \
 			env BOOTSPLASH_FIFO="${bootsplash_fifo}" \
 			BOOTSPLASH_FAKE_PROGRESS_TIMEOUT="${bootsplash_fake_progress_timeout}" \
+			BOOTSPLASH_FAKE_PROGRESS_STEP="${bootsplash_fake_progress_step}" \
 			"${bootsplash_fake}" \
 			-f "${bootsplash_fifo}" \
 			-t "${bootsplash_fake_progress_timeout}" \
+			-s "${bootsplash_fake_progress_step}" \
 			-c "${bootsplash_client}"; then
 			warn "bootsplash: failed to launch fake-progress"
 			# Agent already running — still non-fatal.
@@ -116,8 +119,13 @@ bootsplash_start()
 
 bootsplash_stop()
 {
-	if [ -p "${bootsplash_fifo}" ] && [ -x "${bootsplash_client}" ]; then
-		"${bootsplash_client}" -f "${bootsplash_fifo}" QUIT 2>/dev/null || true
+	# Non-blocking QUIT: open RDWR ourselves so client never hangs if agent is gone.
+	if [ -p "${bootsplash_fifo}" ]; then
+		(
+			exec 3<>"${bootsplash_fifo}"
+			printf 'QUIT\n' >&3
+			exec 3<&- 3>&-
+		) 2>/dev/null || true
 	fi
 
 	if [ -f "${fake_pidfile}" ]; then
@@ -130,6 +138,7 @@ bootsplash_stop()
 		rm -f "${pidfile}"
 	fi
 
+	rm -f "${bootsplash_fifo}" 2>/dev/null || true
 	return 0
 }
 

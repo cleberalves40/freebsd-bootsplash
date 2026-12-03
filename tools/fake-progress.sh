@@ -3,22 +3,24 @@
 # See docs/PROTOCOL.md
 #
 # Usage:
-#   fake-progress.sh [-f fifo] [-t timeout_sec] [-c client_path]
+#   fake-progress.sh [-f fifo] [-t timeout_sec] [-s step_delay_sec] [-c client_path]
 #
 # Hard timeout: if the script runs longer than timeout_sec, it still tries
 # to send QUIT once and exits non-zero. Default timeout 20 (max 30 for Test #1).
+# step_delay (default 2) spaces messages so they are visible on vt during boot.
 
 set -eu
 
 FIFO="${BOOTSPLASH_FIFO:-/var/run/bootsplash.fifo}"
 TIMEOUT="${BOOTSPLASH_FAKE_PROGRESS_TIMEOUT:-20}"
+STEP="${BOOTSPLASH_FAKE_PROGRESS_STEP:-2}"
 CLIENT=""
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 
 usage() {
 	cat <<'EOF' >&2
-usage: fake-progress.sh [-f fifo] [-t timeout_sec] [-c client_path]
-env:   BOOTSPLASH_FIFO  BOOTSPLASH_FAKE_PROGRESS_TIMEOUT
+usage: fake-progress.sh [-f fifo] [-t timeout_sec] [-s step_delay_sec] [-c client_path]
+env:   BOOTSPLASH_FIFO  BOOTSPLASH_FAKE_PROGRESS_TIMEOUT  BOOTSPLASH_FAKE_PROGRESS_STEP
 EOF
 	exit 1
 }
@@ -33,6 +35,11 @@ while [ $# -gt 0 ]; do
 	-t|--timeout)
 		[ $# -ge 2 ] || usage
 		TIMEOUT=$2
+		shift 2
+		;;
+	-s|--step)
+		[ $# -ge 2 ] || usage
+		STEP=$2
 		shift 2
 		;;
 	-c|--client)
@@ -63,6 +70,13 @@ if [ "$TIMEOUT" -lt 1 ]; then
 	TIMEOUT=1
 fi
 
+case "$STEP" in
+''|*[!0-9]*)
+	echo "fake-progress: bad step delay: $STEP" >&2
+	exit 1
+	;;
+esac
+
 if [ -z "$CLIENT" ]; then
 	CLIENT="$ROOT/src/client/bootsplash-client"
 fi
@@ -91,34 +105,46 @@ send() {
 	"$CLIENT" -f "$FIFO" "$@"
 }
 
-# Watchdog: if we somehow hang on FIFO write, kill the process group path
-# is owned by the caller; locally we just re-check deadline between sends.
+pace() {
+	[ "$STEP" -gt 0 ] || return 0
+	still_ok || return 1
+	sleep "$STEP"
+}
 
 set +e
-send MSG "fake-progress start (timeout=${TIMEOUT}s)"
+send MSG "fake-progress start (timeout=${TIMEOUT}s step=${STEP}s)"
+pace
 send PROGRESS 0
+pace
 send MSG "mounting filesystems"
+pace
 send PROGRESS 15
+pace
 send MSG "starting networking"
+pace
 send PROGRESS 40
+pace
 send PING
+pace
 send MSG "starting services"
+pace
 send PROGRESS 70
+pace
 send MSG "almost ready"
+pace
 send PROGRESS 100
+pace
 send MSG "fake-progress done"
 send QUIT
 rc=$?
 set -e
 
 if ! still_ok && [ "$rc" -ne 0 ]; then
-	# Best-effort final QUIT if deadline hit mid-sequence
 	"$CLIENT" -f "$FIFO" QUIT 2>/dev/null || true
 	echo "fake-progress: timed out after ${TIMEOUT}s" >&2
 	exit 1
 fi
 
-# If QUIT failed for other reasons, surface it
 if [ "$rc" -ne 0 ]; then
 	"$CLIENT" -f "$FIFO" QUIT 2>/dev/null || true
 	exit "$rc"
