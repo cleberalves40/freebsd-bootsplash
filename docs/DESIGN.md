@@ -30,7 +30,7 @@ Este documento define o **esqueleto de design do MVP testável**: um agente leve
 - Legacy `splash_bmp` / `splash_pcx` / `bitmap_load` são era `syscons` (ainda citados em `/boot/defaults/loader.conf`) — **fora de escopo** (host usa `vt`).
 - `pkg search plymouth` vazio (sem pacote Plymouth). Helpers tipo `bsd-splash-changer` são legados BMP/PCX.
 - Datasets: `/` e `/usr/local` e `/var/run` estão em `zroot/ROOT/<BE>` (BE-local). Não há `zroot/var/run` separado neste host.
-- Desktop alvo: projeto `desktop-wayland-hypr` (Hyprland + Quickshell; login Ly/TTY). Esse repo **não** gerencia splash de boot hoje.
+- Desktop alvo: projeto `desktop-wayland-hypr` (Hyprland + Quickshell; login Ly/TTY). Opt-in de splash via `--bootsplash` (PR-6b); enable permanece NO até o Test Plan.
 - Workspace da conversa (`freebsd-podman-apps`) é stack Podman/Graylog — domínio ortogonal ao boot UX do host.
 - `sshd_enable=YES` no host (canal de recuperação).
 

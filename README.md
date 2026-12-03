@@ -70,9 +70,14 @@ tests/          smokes + guia manual
 
 ## Roadmap de PRs
 
-1. **PR-0…PR-5:** docs, protocolo, tema, vt, DRM, marcos rc — merged (Test #1–#3).
-2. **PR-6a** (atual): handoff DRM limpo pré-Ly — **gate do Test #4**.
-3. **PR-6b:** opt-in em `desktop-wayland-hypr` (depois).
+1. **PR-0…PR-6a:** docs, protocolo, tema, vt, DRM, marcos rc, handoff Ly — merged (Test #1–#4).
+2. **PR-6b:** opt-in em [`desktop-wayland-hypr`](https://github.com/cleberalves40/desktop-wayland-hypr) via `--bootsplash` (enable permanece NO).
+
+```sh
+# no checkout do desktop:
+sudo sh ./install.sh --user YOU --bootsplash --dry-run
+sudo sh ./install.sh --user YOU --bootsplash
+```
 
 ## Host de referência
 
