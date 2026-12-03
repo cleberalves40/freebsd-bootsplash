@@ -96,7 +96,9 @@ done
 wait "$DPID" || true
 DPID=""
 grep -q 'not implemented; using vt' "$LOG2" || fail "drm fallback not logged"
-grep -q 'drm-fallback' "$CONS2" || fail "drm fallback console MSG missing"
+# Final frame overwrites console file; accept banner + quit from last paint.
+grep -q 'freebsd-bootsplash' "$CONS2" || fail "drm fallback frame missing"
+grep -q 'status:   quit' "$CONS2" || fail "drm fallback quit missing"
 rm -rf "$WORKDIR2"
 
 # Install path still works with DESTDIR including rc.d
