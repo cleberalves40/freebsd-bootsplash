@@ -1,0 +1,27 @@
+# Theme metadata for freebsd-orb-mvp (PR-2 / PR-4).
+# Backend vt (Test #1) IGNORES this file — presence is optional for MVP gate.
+# Do not vendor FreeBSD trademark artwork in-repo; reference the system path.
+
+name = "freebsd-orb-mvp"
+version = 1
+
+# Official FreeBSD orb commonly shipped with the base system:
+background = "/boot/images/freebsd-logo-rev.png"
+# Alternate brand strip (optional, unused until DRM compositor supports it):
+# brand = "/boot/images/freebsd-brand-rev.png"
+
+# Progress bar geometry (fraction of framebuffer or pixels — DRM backend decides).
+# Single source of truth (no progress.json).
+bar_x = 0.25
+bar_y = 0.78
+bar_w = 0.50
+bar_h = 0.02
+
+[colors]
+bar_fg = "#c01010"
+bar_bg = "#202020"
+msg_fg = "#cad8d9"
+
+[notes]
+licensing = "PNG paths point at FreeBSD base images; artwork not redistributed here."
+vt_backend = "ignored"

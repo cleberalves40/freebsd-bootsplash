@@ -1,0 +1,9 @@
+# Sample: copy to /usr/local/etc/rc.conf.d/bootsplash (PR-3+)
+# Default is OFF. Do not enable until Test Plan #1 preflight passes.
+
+bootsplash_enable="NO"
+bootsplash_backend="vt"                 # Test #1: vt only; later auto|drm
+# bootsplash_theme="freebsd-orb-mvp"    # optional; ignored by vt backend
+bootsplash_fifo="/var/run/bootsplash.fifo"
+bootsplash_fake_progress="YES"          # Test #1; set NO in Phase 2
+bootsplash_fake_progress_timeout="20"

@@ -1,0 +1,9 @@
+# Sample ONLY for Fase 0 (quiet PNG stock) — NOT for Test #1 with the agent.
+# If you install this as /boot/loader.conf.d/bootsplash-quiet.conf, the
+# Test #1 preflight MUST abort until the file is removed.
+#
+# boot_mute="YES"
+# splash="/boot/images/freebsd-logo-rev.png"
+# shutdown_splash="/boot/images/freebsd-logo-rev.png"
+#
+# Leave all lines commented. Prefer tools that never enable this during agent tests.
