@@ -102,13 +102,28 @@ doas bectl activate "$BE_ANCORA" && reboot
 
 ---
 
-## PR-0 — verificação desta entrega
+## PR-0 — verificação do esqueleto
 
-Sem reboot. Checklist de esqueleto:
+Sem reboot. Checklist de esqueleto (já merged):
 
-- [ ] `README.md`, `LICENSE`, `VERSION` presentes
-- [ ] `docs/DESIGN.md` e `docs/TEST-PLAN.md` presentes
-- [ ] `configs/*.sample` com `bootsplash_enable=NO`
-- [ ] `themes/freebsd-orb-mvp/theme.toml` aponta orb do sistema (sem redistribuir logo)
-- [ ] `tests/README-manual.md` aponta para este plano
-- [ ] Diretórios placeholder `src/`, `rc.d/`, `tools/` existem (sem daemon)
+- [x] `README.md`, `LICENSE`, `VERSION` presentes
+- [x] `docs/DESIGN.md` e `docs/TEST-PLAN.md` presentes
+- [x] `configs/*.sample` com `bootsplash_enable=NO`
+- [x] `themes/freebsd-orb-mvp/theme.toml` aponta orb do sistema (sem redistribuir logo)
+- [x] `tests/README-manual.md` aponta para este plano
+- [x] Diretórios placeholder `src/`, `rc.d/`, `tools/` existem (sem daemon)
+
+## PR-1 — verificação do protocolo (off-DRM)
+
+Sem reboot:
+
+```sh
+./tests/protocol-smoke.sh
+```
+
+Esperado: `PASS: protocol-smoke (...)`.
+
+- [x] `docs/PROTOCOL.md` presente
+- [x] `src/client/bootsplash-client` executável
+- [x] `tools/fifo-log-sink.sh` e `tools/fake-progress.sh` executáveis
+- [x] Smoke passa no host (`./tests/protocol-smoke.sh`)
