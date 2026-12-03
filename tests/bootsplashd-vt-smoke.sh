@@ -70,10 +70,10 @@ wait "$DPID" || true
 DPID=""
 
 [ -f "$CONSOLE" ] || fail "no console output"
-grep -q '>>> bootsplash: ready' "$CONSOLE" || fail "missing ready line"
-grep -q '>>> bootsplash: .*fake-progress start' "$CONSOLE" || fail "missing MSG on console"
-grep -q '>>> bootsplash: 100%' "$CONSOLE" || fail "missing PROGRESS 100 on console"
-grep -q '>>> bootsplash: quit' "$CONSOLE" || fail "missing quit on console"
+grep -q 'freebsd-bootsplash' "$CONSOLE" || fail "missing frame banner"
+grep -q 'fake-progress start' "$CONSOLE" || fail "missing MSG on console"
+grep -q 'progress: 100%' "$CONSOLE" || fail "missing PROGRESS 100 on console"
+grep -q 'status:   quit' "$CONSOLE" || fail "missing quit on console"
 
 grep -q 'theme=.*/no/such/theme ignored' "$LOG" || fail "theme ignore not logged"
 grep -q 'exit reason=QUIT' "$LOG" || fail "QUIT not logged"
@@ -96,7 +96,7 @@ done
 wait "$DPID" || true
 DPID=""
 grep -q 'not implemented; using vt' "$LOG2" || fail "drm fallback not logged"
-grep -q '>>> bootsplash: drm-fallback' "$CONS2" || fail "drm fallback console MSG missing"
+grep -q 'drm-fallback' "$CONS2" || fail "drm fallback console MSG missing"
 rm -rf "$WORKDIR2"
 
 # Install path still works with DESTDIR including rc.d

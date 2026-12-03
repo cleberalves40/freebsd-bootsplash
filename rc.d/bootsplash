@@ -1,7 +1,8 @@
 #!/bin/sh
 
 # PROVIDE: bootsplash
-# REQUIRE: FILESYSTEMS
+# After kld (i915kms→drmfb) and FILESYSTEMS. Still before LOGIN.
+# REQUIRE: FILESYSTEMS kld
 # BEFORE: LOGIN
 # KEYWORD: nojail
 
@@ -20,7 +21,7 @@ load_rc_config "$name"
 : "${bootsplash_backend:=vt}"
 : "${bootsplash_fifo:=/var/run/bootsplash.fifo}"
 : "${bootsplash_fake_progress:=YES}"
-: "${bootsplash_fake_progress_timeout:=20}"
+: "${bootsplash_fake_progress_timeout:=30}"
 : "${bootsplash_fake_progress_step:=2}"
 : "${bootsplash_theme:=}"
 : "${bootsplash_console:=/dev/ttyv0}"

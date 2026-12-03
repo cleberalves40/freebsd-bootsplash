@@ -5,17 +5,20 @@
 # Usage:
 #   bootsplashd [-f fifo] [-b vt|drm|auto] [-o console] [-l logfile] [-t theme]
 #
-# Backend vt ignores -t/--theme (may be unset or invalid). DRM is not implemented yet
-# (falls back to vt with a log line).
+# Backend vt ignores -t/--theme. Each status update redraws a full-screen frame
+# so rc noise cannot scroll the splash away unnoticed.
 
 set -eu
 
 FIFO="${BOOTSPLASH_FIFO:-/var/run/bootsplash.fifo}"
 BACKEND="${BOOTSPLASH_BACKEND:-vt}"
-CONSOLE="${BOOTSPLASH_CONSOLE:-/dev/console}"
+CONSOLE="${BOOTSPLASH_CONSOLE:-/dev/ttyv0}"
 LOG="${BOOTSPLASH_LOG:-/var/log/bootsplash.log}"
 THEME="${BOOTSPLASH_THEME:-}"
 CREATE=1
+
+STATUS_MSG="starting"
+STATUS_PCT="0"
 
 usage() {
 	cat <<'EOF' >&2
@@ -73,7 +76,6 @@ vt|drm|auto) ;;
 	;;
 esac
 
-# DRM not in PR-3 — always serve vt text; log once if drm/auto requested.
 EFFECTIVE=vt
 if [ "$BACKEND" != "vt" ]; then
 	EFFECTIVE=vt
@@ -81,30 +83,48 @@ fi
 
 logline() {
 	ts=$(date '+%Y-%m-%dT%H:%M:%S')
-	# Best-effort log; never abort the agent on log failure.
 	mkdir -p "$(dirname "$LOG")" 2>/dev/null || true
 	printf '%s %s\n' "$ts" "$*" >>"$LOG" 2>/dev/null || true
 }
 
-console_write() {
-	# Blank line + banner so messages stand out among rc noise.
-	# Mirror to ttyv0/console only when CONSOLE is a real VT device (not smoke files).
-	msg=$1
-	line=$(printf '\n>>> %s\n' "$msg")
-	printf '%s' "$line" >>"$CONSOLE" 2>/dev/null || true
+# Paint a full frame. rc scripts keep writing to the console; clearing + redraw
+# makes the splash reappear every update even if scrolled away.
+paint() {
+	frame=$(cat <<EOF
+$(printf '\033[2J\033[H')
+================================================================================
+  freebsd-bootsplash  (backend: ${EFFECTIVE})
+================================================================================
+
+  status:   ${STATUS_MSG}
+  progress: ${STATUS_PCT}%
+
+  (MSG/PROGRESS via FIFO — Test #1)
+================================================================================
+EOF
+)
+	# Primary target
+	if printf '%s\n' "$frame" >"$CONSOLE" 2>/dev/null; then
+		logline "INFO paint ok console=$CONSOLE msg=${STATUS_MSG} pct=${STATUS_PCT}"
+	else
+		logline "WARN paint fail console=$CONSOLE"
+	fi
+
 	case "$CONSOLE" in
 	/dev/console|/dev/ttyv*)
-		if [ "$CONSOLE" != "/dev/ttyv0" ]; then
-			printf '%s' "$line" >>/dev/ttyv0 2>/dev/null || true
-		fi
-		if [ "$CONSOLE" != "/dev/console" ]; then
-			printf '%s' "$line" >>/dev/console 2>/dev/null || true
+		# Mirror to the usual visible VTs (Ly often lives on ttyv1).
+		for dev in /dev/ttyv0 /dev/ttyv1 /dev/console; do
+			[ "$dev" = "$CONSOLE" ] && continue
+			printf '%s\n' "$frame" >"$dev" 2>/dev/null || true
+		done
+		# Force VT0 active when vidcontrol exists (1 == ttyv0).
+		if command -v vidcontrol >/dev/null 2>&1; then
+			vidcontrol -s 1 < /dev/ttyv0 > /dev/ttyv0 2>/dev/null || true
 		fi
 		;;
 	esac
 }
 
-# Fallback FIFO if /var/run missing (should not happen after FILESYSTEMS).
 if [ ! -d "$(dirname "$FIFO")" ]; then
 	if [ "$(dirname "$FIFO")" = "/var/run" ]; then
 		FIFO=/tmp/bootsplash.fifo
@@ -126,7 +146,6 @@ if [ ! -p "$FIFO" ]; then
 	fi
 fi
 
-# Theme is ignored on vt (MVP). Never exit for missing/broken theme.
 if [ -n "$THEME" ]; then
 	logline "INFO theme=$THEME ignored by backend=$EFFECTIVE"
 fi
@@ -136,7 +155,6 @@ fi
 
 logline "INFO start backend=$EFFECTIVE fifo=$FIFO console=$CONSOLE"
 
-# RDWR open so we are a reader before writers attach.
 exec 3<>"$FIFO"
 
 cleanup() {
@@ -144,7 +162,9 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-console_write "bootsplash: ready ($EFFECTIVE)"
+STATUS_MSG="ready"
+STATUS_PCT="0"
+paint
 
 while IFS= read -r line <&3; do
 	line=$(printf '%s' "$line" | tr -d '\r')
@@ -154,22 +174,24 @@ while IFS= read -r line <&3; do
 
 	case "$line" in
 	QUIT)
-		console_write "bootsplash: quit"
+		STATUS_MSG="quit"
+		paint
 		logline "INFO exit reason=QUIT"
 		exit 0
 		;;
 	VERBOSE)
-		console_write "bootsplash: verbose"
+		STATUS_MSG="verbose"
+		paint
 		logline "INFO exit reason=VERBOSE"
 		exit 0
 		;;
 	PROGRESS\ *)
-		pct=${line#PROGRESS }
-		console_write "bootsplash: ${pct}%"
+		STATUS_PCT=${line#PROGRESS }
+		paint
 		;;
 	MSG\ *)
-		msg=${line#MSG }
-		console_write "bootsplash: $msg"
+		STATUS_MSG=${line#MSG }
+		paint
 		;;
 	PING)
 		logline "INFO pong"
