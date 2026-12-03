@@ -2,7 +2,7 @@
 
 Agente userspace leve de bootsplash para FreeBSD (UEFI + `vt`), no espírito de um Plymouth minimalista: progresso via FIFO após `mountroot`, com primeiro entregável em **texto na vt** e backend DRM/PNG depois.
 
-**Status:** 0.8.2 — Test #1–#5 PASS; Test #6 mitigations (client timeout + emit retry; early milestones optional). Default enable=NO.
+**Status:** 0.8.3 — Test #1–#6 PASS; shutdown splash spike L1 (opt-in, default NO). Default enable=NO.
 
 | | |
 |---|---|
@@ -29,7 +29,10 @@ Agente userspace leve de bootsplash para FreeBSD (UEFI + `vt`), no espírito de 
 ./tests/handoff-smoke.sh
 ./tests/theme-parse-smoke.sh
 ./tests/client-timeout-smoke.sh
+./tests/shutdown-spike-smoke.sh
 ```
+
+Shutdown (opt-in): ver [`docs/SHUTDOWN-SPIKE.md`](docs/SHUTDOWN-SPIKE.md) — `bootsplash_shutdown=YES` (default NO).
 
 ## Install (continua desabilitado)
 

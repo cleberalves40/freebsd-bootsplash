@@ -136,6 +136,7 @@ else
 	rm_path "$BASE/etc/rc.d/bootsplash_m_dbus"
 	rm_path "$BASE/etc/rc.d/bootsplash_m_seatd"
 	rm_path "$BASE/etc/rc.d/bootsplash_m_done"
+	rm_path "$BASE/etc/rc.d/bootsplash_shutdown"
 	if [ "$KEEP_RC_CONF" -eq 0 ]; then
 		rm_path "$BASE/etc/rc.conf.d/bootsplash"
 	fi
