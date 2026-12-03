@@ -278,6 +278,11 @@ Critério: texto MSG na splash; cores/geometria do `theme.toml`; log com `fade_m
 
 Escada: fs 20 → devd 30 → net 40 → dbus 60 → seatd 80 → done 100.
 
-## Test #6 (manual, após PR-8) — rascunho
+## Test #6 (manual, após PR-8)
 
 Mesmo enable que Test #5. Critério: MSG `filesystems ready` / `devd ready` no splash e no log antes de networking.
+
+### Test #6 verdict (host laptop)
+
+- **FAIL** (2026-12-03, 0.8.0): boot congelou; CTRL+C para continuar. Causa: `bootsplashd-drm` só abria o FIFO **depois** do `SDL_Init`; `bootsplash_m_fs` (BEFORE NETWORKING) escrevia sem reader → write bloqueava o `rc`.
+- **Fix 0.8.1:** abrir FIFO RDWR antes do SDL; `bootsplash-client` com timeout de escrita (~2s). Smoke: `./tests/client-timeout-smoke.sh`.

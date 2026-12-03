@@ -106,6 +106,33 @@ if [ ! -p "$FIFO" ]; then
 	exit 1
 fi
 
-# Open for write (blocks until a reader exists — start sink/daemon first).
-# Use a short-ish fail if OPEN is interrupted; caller owns readiness.
-printf '%s\n' "$LINE" >"$FIFO"
+# Write with a hard timeout. Opening a FIFO for write blocks until a reader
+# exists; early rc milestones must never freeze boot (Test #6).
+# Override: BOOTSPLASH_CLIENT_TIMEOUT_MS (default 2000).
+TIMEOUT_MS=${BOOTSPLASH_CLIENT_TIMEOUT_MS:-2000}
+case "$TIMEOUT_MS" in
+''|*[!0-9]*)
+	TIMEOUT_MS=2000
+	;;
+esac
+# Convert to loop ticks of 50ms (min 1).
+TICKS=$((TIMEOUT_MS / 50))
+[ "$TICKS" -ge 1 ] || TICKS=1
+
+(
+	printf '%s\n' "$LINE" >"$FIFO"
+) &
+wpid=$!
+i=0
+while [ "$i" -lt "$TICKS" ]; do
+	if ! kill -0 "$wpid" 2>/dev/null; then
+		wait "$wpid"
+		exit $?
+	fi
+	i=$((i + 1))
+	sleep 0.05
+done
+kill "$wpid" 2>/dev/null || true
+wait "$wpid" 2>/dev/null || true
+echo "bootsplash-client: timed out writing $FIFO (${TIMEOUT_MS}ms)" >&2
+exit 1
