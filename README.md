@@ -2,13 +2,14 @@
 
 Agente userspace leve de bootsplash para FreeBSD (UEFI + `vt`), no espírito de um Plymouth minimalista: progresso via FIFO após `mountroot`, com primeiro entregável em **texto na vt** e backend DRM/PNG depois.
 
-**Status:** esqueleto (PR-0). Ainda **não** há daemon nem `rc.d` instalável. Não ative nada em produção a partir deste commit.
+**Status:** protocolo FIFO + client + smoke (PR-1). Ainda **não** há `bootsplashd`/`rc.d` de boot. Não ative nada em produção.
 
 | | |
 |---|---|
 | Versão | ver `VERSION` |
 | Licença | BSD-2-Clause (`LICENSE`) |
 | Design | [`docs/DESIGN.md`](docs/DESIGN.md) |
+| Protocolo | [`docs/PROTOCOL.md`](docs/PROTOCOL.md) |
 | Teste manual | [`docs/TEST-PLAN.md`](docs/TEST-PLAN.md) |
 
 ## O que este projeto é
@@ -23,22 +24,31 @@ Agente userspace leve de bootsplash para FreeBSD (UEFI + `vt`), no espírito de 
 - Prompt gráfico GELI.
 - Substituição obrigatória do splash `boot_mute` + PNG do loader (Fase 0 opcional e desacoplada do Test #1).
 
+## Smoke off-DRM (sem reboot)
+
+```sh
+./tests/protocol-smoke.sh
+```
+
+Exercita `fifo-log-sink` + `bootsplash-client` + `fake-progress` (timeout + `QUIT`). Ver `docs/PROTOCOL.md`.
+
 ## Árvore
 
 ```text
-docs/           DESIGN + TEST-PLAN
+docs/           DESIGN + TEST-PLAN + PROTOCOL
 configs/        samples rc.conf.d / loader.conf.d (opt-in, default OFF)
 themes/         freebsd-orb-mvp (metadata; PNG via path do sistema)
-src/            bootsplashd + client (PRs seguintes)
+src/client/     bootsplash-client (sh)
+src/bootsplashd/  (PR-3)
 rc.d/           script rc (PR-3)
-tools/          fake-progress, install, rollback (PRs seguintes)
-tests/          smoke + guia manual
+tools/          fifo-log-sink, fake-progress; install/rollback depois
+tests/          protocol-smoke + guia manual
 ```
 
 ## Roadmap de PRs
 
-1. **PR-0** (esta): docs + esqueleto — sem daemon.
-2. **PR-1:** protocolo FIFO + client sh + smoke off-DRM.
+1. **PR-0:** docs + esqueleto — merged.
+2. **PR-1** (atual): protocolo FIFO + client sh + smoke off-DRM.
 3. **PR-2:** tema `freebsd-orb-mvp` + install/rollback (soft-dep do Test #1).
 4. **PR-3:** `bootsplashd` vt-texto + `rc.d` não-bloqueante — **gate do Test #1**.
 5. **PR-4+:** DRM, progresso real, handoff DM.

@@ -2,13 +2,15 @@
 
 Plano completo: [`../docs/TEST-PLAN.md`](../docs/TEST-PLAN.md).
 
-## Estado atual (PR-0)
+## Estado atual (PR-1)
 
-Não há `protocol-smoke.sh` nem daemon. Validação desta entrega = checklist “PR-0 — verificação” no TEST-PLAN (arquivos e samples).
+```sh
+./tests/protocol-smoke.sh
+```
 
-## Depois da PR-1
+FIFO + `bootsplash-client` + `fake-progress` + sink log-only. Sem DRM, sem reboot, sem `rc.d`.
 
-- `tests/protocol-smoke.sh` — FIFO + client + sink log, sem DRM e sem reboot.
+Ainda **não** há `bootsplashd` — Test #1 de boot só após a PR-3.
 
 ## Depois da PR-3
 

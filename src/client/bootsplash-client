@@ -1,0 +1,111 @@
+#!/bin/sh
+# bootsplash-client — write one protocol line to the bootsplash FIFO.
+# See docs/PROTOCOL.md
+#
+# Usage:
+#   bootsplash-client [-f fifo] PROGRESS <0-100>
+#   bootsplash-client [-f fifo] MSG <text...>
+#   bootsplash-client [-f fifo] VERBOSE|QUIT|PING
+#   bootsplash-client [-f fifo] -c "PROGRESS 50"
+
+set -eu
+
+FIFO="${BOOTSPLASH_FIFO:-/var/run/bootsplash.fifo}"
+LINE=""
+
+usage() {
+	cat <<'EOF' >&2
+usage: bootsplash-client [-f fifo] PROGRESS <0-100>
+       bootsplash-client [-f fifo] MSG <text...>
+       bootsplash-client [-f fifo] VERBOSE|QUIT|PING
+       bootsplash-client [-f fifo] -c "<raw line>"
+env:   BOOTSPLASH_FIFO  default fifo path
+EOF
+	exit 1
+}
+
+while [ $# -gt 0 ]; do
+	case "$1" in
+	-f|--fifo)
+		[ $# -ge 2 ] || usage
+		FIFO=$2
+		shift 2
+		;;
+	-c|--command)
+		[ $# -ge 2 ] || usage
+		LINE=$2
+		shift 2
+		break
+		;;
+	-h|--help)
+		usage
+		;;
+	--)
+		shift
+		break
+		;;
+	-*)
+		echo "bootsplash-client: unknown option: $1" >&2
+		usage
+		;;
+	*)
+		break
+		;;
+	esac
+done
+
+if [ -z "$LINE" ]; then
+	[ $# -ge 1 ] || usage
+	cmd=$1
+	shift
+	case "$cmd" in
+	PROGRESS)
+		[ $# -eq 1 ] || usage
+		pct=$1
+		case "$pct" in
+		''|*[!0-9]*)
+			echo "bootsplash-client: PROGRESS needs integer 0-100" >&2
+			exit 1
+			;;
+		esac
+		if [ "$pct" -gt 100 ]; then
+			echo "bootsplash-client: PROGRESS out of range: $pct" >&2
+			exit 1
+		fi
+		LINE="PROGRESS $pct"
+		;;
+	MSG)
+		[ $# -ge 1 ] || usage
+		LINE="MSG $*"
+		;;
+	VERBOSE|QUIT|PING)
+		[ $# -eq 0 ] || usage
+		LINE=$cmd
+		;;
+	*)
+		echo "bootsplash-client: unknown command: $cmd" >&2
+		usage
+		;;
+	esac
+fi
+
+# Strip CR if any; reject empty or embedded newlines
+LINE=$(printf '%s' "$LINE" | tr -d '\r')
+if [ -z "$LINE" ]; then
+	echo "bootsplash-client: refusing empty command" >&2
+	exit 1
+fi
+nl=$(printf '%s' "$LINE" | awk 'END{print NR}')
+if [ "$nl" -ne 1 ]; then
+	echo "bootsplash-client: refusing multiline command" >&2
+	exit 1
+fi
+
+if [ ! -p "$FIFO" ]; then
+	echo "bootsplash-client: not a FIFO: $FIFO" >&2
+	exit 1
+fi
+
+# Open for write (blocks until a reader exists — start sink/daemon first).
+# Use a short-ish fail if OPEN is interrupted; caller owns readiness.
+printf '%s\n' "$LINE" >"$FIFO"
