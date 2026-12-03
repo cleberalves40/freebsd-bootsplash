@@ -58,6 +58,22 @@ if [ ! -p "$FIFO" ]; then
 	exit 0
 fi
 
+# Retry briefly: DRM agent opens the FIFO only after SDL/KMS is up. Each client
+# attempt has its own write timeout so we never freeze rc (Test #6).
+RETRIES=${BOOTSPLASH_EMIT_RETRIES:-5}
+RETRY_SLEEP=${BOOTSPLASH_EMIT_RETRY_SLEEP:-0.4}
+# Keep each attempt short when retrying.
+BOOTSPLASH_CLIENT_TIMEOUT_MS=${BOOTSPLASH_CLIENT_TIMEOUT_MS:-400}
+export BOOTSPLASH_CLIENT_TIMEOUT_MS
+
 set +e
-"$CLIENT" -f "$FIFO" "$@" >/dev/null 2>&1
+n=0
+while [ "$n" -lt "$RETRIES" ]; do
+	if "$CLIENT" -f "$FIFO" "$@" >/dev/null 2>&1; then
+		exit 0
+	fi
+	n=$((n + 1))
+	[ "$n" -lt "$RETRIES" ] || break
+	sleep "$RETRY_SLEEP" 2>/dev/null || sleep 1
+done
 exit 0

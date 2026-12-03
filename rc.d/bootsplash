@@ -55,17 +55,27 @@ bootsplash_pid_alive()
 	kill -0 "${_pid}" 2>/dev/null
 }
 
+bootsplash_breadcrumb()
+{
+	_ts=$(date '+%Y-%m-%dT%H:%M:%S' 2>/dev/null || echo unknown)
+	printf '%s INFO rc %s\n' "${_ts}" "$*" >>"${bootsplash_log}" 2>/dev/null || true
+}
+
 bootsplash_start()
 {
 	# Non-fatal: never block boot on splash failures.
+	bootsplash_breadcrumb "start begin backend=${bootsplash_backend}"
+
 	if [ ! -x "${bootsplash_daemon}" ]; then
 		warn "bootsplash: missing daemon ${bootsplash_daemon}"
+		bootsplash_breadcrumb "abort missing daemon ${bootsplash_daemon}"
 		return 0
 	fi
 
 	fifo_dir=$(dirname "${bootsplash_fifo}")
 	if ! mkdir -p "${fifo_dir}"; then
 		warn "bootsplash: cannot mkdir ${fifo_dir}"
+		bootsplash_breadcrumb "abort mkdir ${fifo_dir}"
 		return 0
 	fi
 
@@ -73,12 +83,14 @@ bootsplash_start()
 		rm -f "${bootsplash_fifo}"
 		if ! mkfifo -m 0600 "${bootsplash_fifo}"; then
 			warn "bootsplash: cannot create FIFO ${bootsplash_fifo}"
+			bootsplash_breadcrumb "abort mkfifo ${bootsplash_fifo}"
 			return 0
 		fi
 	fi
 
 	if bootsplash_pid_alive "${pidfile}"; then
 		warn "bootsplash: already running"
+		bootsplash_breadcrumb "abort already running"
 		return 0
 	fi
 
@@ -90,8 +102,10 @@ bootsplash_start()
 	if ! /usr/sbin/daemon -p "${pidfile}" -T bootsplash \
 		"${bootsplash_daemon}" ${daemon_args}; then
 		warn "bootsplash: failed to launch daemon"
+		bootsplash_breadcrumb "abort daemon launch failed"
 		return 0
 	fi
+	bootsplash_breadcrumb "daemon launched pidfile=${pidfile}"
 
 	# Wait briefly until the agent holds the FIFO open (RDWR).
 	i=0

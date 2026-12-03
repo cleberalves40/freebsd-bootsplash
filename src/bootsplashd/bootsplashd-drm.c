@@ -608,28 +608,15 @@ main(int argc, char **argv)
 	if (ensure_fifo() != 0)
 		return 2;
 
-	/*
-	 * Hold the FIFO open before SDL/DRM init. Early rc milestones (fs/devd)
-	 * run while KMS is still coming up; without a reader, writers block the
-	 * boot (Test #6 hang). vt agent opens RDWR immediately — match that.
-	 */
-	fifo_fd = open(fifo_path, O_RDWR | O_NONBLOCK);
-	if (fifo_fd < 0) {
-		logline("ERR open fifo: %s", strerror(errno));
-		return 2;
-	}
-
-	logline("INFO start backend=drm fifo=%s image=%s theme=%s smooth=1 msg=1 fade_ms=%d fifo_held=1",
+	logline("INFO start backend=drm fifo=%s image=%s theme=%s smooth=1 msg=1 fade_ms=%d",
 	    fifo_path, bg_path, theme_name ? theme_name : "-", FADE_MS);
 
 	if (SDL_Init(SDL_INIT_VIDEO) != 0) {
 		logline("ERR SDL_Init: %s", SDL_GetError());
-		close(fifo_fd);
 		return 3;
 	}
 	if ((IMG_Init(IMG_INIT_PNG) & IMG_INIT_PNG) == 0) {
 		logline("ERR IMG_Init: %s", IMG_GetError());
-		close(fifo_fd);
 		SDL_Quit();
 		return 3;
 	}
@@ -652,7 +639,6 @@ main(int argc, char **argv)
 		TTF_Quit();
 		IMG_Quit();
 		SDL_Quit();
-		close(fifo_fd);
 		return 3;
 	}
 	ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
@@ -668,7 +654,6 @@ main(int argc, char **argv)
 		TTF_Quit();
 		IMG_Quit();
 		SDL_Quit();
-		close(fifo_fd);
 		return 3;
 	}
 	SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
@@ -690,6 +675,17 @@ main(int argc, char **argv)
 	if (scene == NULL)
 		logline("WARN build_scene failed; using fallback clear");
 
+	/*
+	 * Open FIFO after the DRM window is up. Opening before SDL_Init was
+	 * tried for early milestones (0.8.1) but the Test #6 retry boot then
+	 * produced no splash and no log lines — revert to the known-good order.
+	 * Writers use bootsplash-client write timeout so they cannot freeze rc.
+	 */
+	fifo_fd = open(fifo_path, O_RDWR | O_NONBLOCK);
+	if (fifo_fd < 0) {
+		logline("ERR open fifo: %s", strerror(errno));
+		done = 1;
+	}
 	last_ms = now_ms();
 	msg_tex = render_msg_texture(ren, font);
 	msg_dirty = 0;

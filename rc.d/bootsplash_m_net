@@ -1,11 +1,12 @@
 #!/bin/sh
 
 # PROVIDE: bootsplash_m_net
-# REQUIRE: NETWORKING bootsplash bootsplash_m_devd
+# REQUIRE: NETWORKING bootsplash
 # KEYWORD: nojail
 
 # PR-5 milestone: emit after NETWORKING. Non-fatal; no-op unless rc_progress=YES.
-# PR-8: also waits for bootsplash_m_devd so early MSG order stays monotonic.
+# Do not REQUIRE bootsplash_m_{fs,devd}: those are optional early markers; a hard
+# REQUIRE stalls boot when they are disabled or skipped.
 
 . /etc/rc.subr
 

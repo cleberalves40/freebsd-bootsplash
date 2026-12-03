@@ -2,7 +2,7 @@
 
 Agente userspace leve de bootsplash para FreeBSD (UEFI + `vt`), no espírito de um Plymouth minimalista: progresso via FIFO após `mountroot`, com primeiro entregável em **texto na vt** e backend DRM/PNG depois.
 
-**Status:** 0.8.1 — Test #1–#5 PASS; FIFO held before SDL (Test #6 hang fix). Default enable=NO.
+**Status:** 0.8.2 — Test #1–#5 PASS; Test #6 mitigations (client timeout + emit retry; early milestones optional). Default enable=NO.
 
 | | |
 |---|---|
