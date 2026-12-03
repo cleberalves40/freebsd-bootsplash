@@ -87,8 +87,9 @@ logline() {
 	printf '%s %s\n' "$ts" "$*" >>"$LOG" 2>/dev/null || true
 }
 
-# Paint a full frame. rc scripts keep writing to the console; clearing + redraw
-# makes the splash reappear every update even if scrolled away.
+# Paint a full frame on the configured console ONLY.
+# Never touch ttyv1 — on this host Ly's getty runs there; clearing it truncates Ly.
+# Do not vidcontrol -s (steals the active VT from the login manager).
 paint() {
 	frame=$(cat <<EOF
 $(printf '\033[2J\033[H')
@@ -100,31 +101,21 @@ $(printf '\033[2J\033[H')
   progress: ${STATUS_PCT}%
 
   (MSG/PROGRESS via FIFO — Test #1)
+  Watch this VT during boot (Alt-F1 = ttyv0). Ly is on another VT.
 ================================================================================
 EOF
 )
-	# Primary target
 	if printf '%s\n' "$frame" >"$CONSOLE" 2>/dev/null; then
 		logline "INFO paint ok console=$CONSOLE msg=${STATUS_MSG} pct=${STATUS_PCT}"
 	else
 		logline "WARN paint fail console=$CONSOLE"
 	fi
 
-	case "$CONSOLE" in
-	/dev/console|/dev/ttyv*)
-		# Mirror to the usual visible VTs (Ly often lives on ttyv1).
-		for dev in /dev/ttyv0 /dev/ttyv1 /dev/console; do
-			[ "$dev" = "$CONSOLE" ] && continue
-			printf '%s\n' "$frame" >"$dev" 2>/dev/null || true
-		done
-		# Force VT0 active when vidcontrol exists (1 == ttyv0).
-		if command -v vidcontrol >/dev/null 2>&1; then
-			vidcontrol -s 1 < /dev/ttyv0 > /dev/ttyv0 2>/dev/null || true
-		fi
-		;;
-	esac
+	# Machine-readable status for post-boot verification (no TTY side effects).
+	status_file=/var/run/bootsplash.status
+	printf 'msg=%s\npct=%s\nconsole=%s\n' "$STATUS_MSG" "$STATUS_PCT" "$CONSOLE" \
+		>"$status_file" 2>/dev/null || true
 }
-
 if [ ! -d "$(dirname "$FIFO")" ]; then
 	if [ "$(dirname "$FIFO")" = "/var/run" ]; then
 		FIFO=/tmp/bootsplash.fifo
