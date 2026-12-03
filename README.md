@@ -2,7 +2,7 @@
 
 Agente userspace leve de bootsplash para FreeBSD (UEFI + `vt`), no espírito de um Plymouth minimalista: progresso via FIFO após `mountroot`, com primeiro entregável em **texto na vt** e backend DRM/PNG depois.
 
-**Status:** DRM backend (PR-4). Default enable=NO.
+**Status:** Fase 2 / PR-5 — progresso `rc` real (marcos). Default enable=NO.
 
 | | |
 |---|---|
@@ -23,6 +23,8 @@ Agente userspace leve de bootsplash para FreeBSD (UEFI + `vt`), no espírito de 
 ./tests/protocol-smoke.sh
 ./tests/install-rollback-smoke.sh
 ./tests/bootsplashd-vt-smoke.sh
+./tests/drm-build-smoke.sh
+./tests/rc-progress-smoke.sh
 ```
 
 ## Install (continua desabilitado)
@@ -59,17 +61,17 @@ docs/           DESIGN + TEST-PLAN + PROTOCOL
 configs/        samples (enable NO)
 themes/         freebsd-orb-mvp (metadata → /boot/images)
 src/client/     bootsplash-client
-src/bootsplashd/ bootsplashd (vt-texto)
-rc.d/           bootsplash (daemon(8), não-bloqueante)
-tools/          fake-progress, fifo-log-sink, install, rollback
+src/bootsplashd/ bootsplashd (vt + DRM)
+rc.d/           bootsplash + bootsplash_m_* (marcos PR-5)
+tools/          fake-progress, emit, watchdog, install, rollback
 tests/          smokes + guia manual
 ```
 
 ## Roadmap de PRs
 
-1. **PR-0…PR-2:** docs, protocolo, tema/install — merged.
-2. **PR-3** (atual): `bootsplashd` vt + `rc.d` — **gate do Test #1**.
-3. **PR-4+:** DRM, progresso real, handoff DM.
+1. **PR-0…PR-4:** docs, protocolo, tema, vt, DRM — merged (Test #1 / #2).
+2. **PR-5** (atual): marcos `rc` reais (`bootsplash_m_*`) + watchdog — **gate do Test #3**.
+3. **PR-6:** handoff limpo pré-Ly + opt-in desktop.
 
 ## Host de referência
 

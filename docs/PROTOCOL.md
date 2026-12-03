@@ -47,7 +47,7 @@ QUIT
 |---------|--------|
 | `bootsplash-client` | Escreve **uma** linha de comando no FIFO. |
 | `fake-progress.sh` | Sequência de `MSG`/`PROGRESS` + `QUIT`; timeout rígido. |
-| Fase 2 | Wrappers/`rc` reais (fora desta PR). |
+| Fase 2 / PR-5 | Marcos `rc.d` (`bootsplash_m_*`) + `bootsplash-emit.sh`; watchdog se `rc_progress=YES`. |
 
 No Test #1, **`fake-progress.sh` é quem emite `QUIT`** (não um hook em `LOGIN`).
 

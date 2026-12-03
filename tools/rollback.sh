@@ -130,6 +130,10 @@ else
 	rm_path "$BASE/bin/bootsplash-client"
 	rm_path "$BASE/libexec/freebsd-bootsplash"
 	rm_path "$BASE/etc/rc.d/bootsplash"
+	rm_path "$BASE/etc/rc.d/bootsplash_m_net"
+	rm_path "$BASE/etc/rc.d/bootsplash_m_dbus"
+	rm_path "$BASE/etc/rc.d/bootsplash_m_seatd"
+	rm_path "$BASE/etc/rc.d/bootsplash_m_done"
 	if [ "$KEEP_RC_CONF" -eq 0 ]; then
 		rm_path "$BASE/etc/rc.conf.d/bootsplash"
 	fi

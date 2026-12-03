@@ -164,7 +164,8 @@ if [ -x "$ROOT/src/bootsplashd/bootsplashd-drm" ]; then
 	install_file 0755 "$ROOT/src/bootsplashd/bootsplashd-drm" "$LIBEXEC/bootsplashd-drm"
 fi
 
-for f in fake-progress.sh fifo-log-sink.sh install-dropins.sh rollback.sh; do
+for f in fake-progress.sh fifo-log-sink.sh install-dropins.sh rollback.sh \
+	bootsplash-emit.sh bootsplash-rc-watchdog.sh; do
 	[ -f "$ROOT/tools/$f" ] || {
 		echo "install-dropins: missing tools/$f" >&2
 		exit 1
@@ -172,8 +173,15 @@ for f in fake-progress.sh fifo-log-sink.sh install-dropins.sh rollback.sh; do
 	install_file 0755 "$ROOT/tools/$f" "$LIBEXEC/$f"
 done
 
-# rc.d script (not enabled — rc.conf.d keeps enable=NO)
+# rc.d scripts (not enabled — rc.conf.d keeps enable=NO)
 install_file 0755 "$ROOT/rc.d/bootsplash" "$BASE/etc/rc.d/bootsplash"
+for m in bootsplash_m_net bootsplash_m_dbus bootsplash_m_seatd bootsplash_m_done; do
+	[ -f "$ROOT/rc.d/$m" ] || {
+		echo "install-dropins: missing rc.d/$m" >&2
+		exit 1
+	}
+	install_file 0755 "$ROOT/rc.d/$m" "$BASE/etc/rc.d/$m"
+done
 
 # --- rc.conf.d sample (enable NO) ---
 if [ "$INSTALL_RC_CONF" -eq 1 ]; then
@@ -246,9 +254,15 @@ else
 		fi
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/fake-progress.sh"
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/fifo-log-sink.sh"
+		echo "FILE $PREFIX/libexec/freebsd-bootsplash/bootsplash-emit.sh"
+		echo "FILE $PREFIX/libexec/freebsd-bootsplash/bootsplash-rc-watchdog.sh"
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/install-dropins.sh"
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/rollback.sh"
 		echo "FILE $PREFIX/etc/rc.d/bootsplash"
+		echo "FILE $PREFIX/etc/rc.d/bootsplash_m_net"
+		echo "FILE $PREFIX/etc/rc.d/bootsplash_m_dbus"
+		echo "FILE $PREFIX/etc/rc.d/bootsplash_m_seatd"
+		echo "FILE $PREFIX/etc/rc.d/bootsplash_m_done"
 		if [ "$INSTALL_RC_CONF" -eq 1 ]; then
 			echo "FILE $PREFIX/etc/rc.conf.d/bootsplash"
 		fi
@@ -260,5 +274,5 @@ else
 fi
 
 echo "install-dropins: done (bootsplash left DISABLED)."
-echo "Next: do NOT enable until PR-3 + Test Plan #1 preflight."
+echo "Next: enable only after Test Plan preflight; PR-5 uses bootsplash_rc_progress=YES with fake=NO."
 exit 0

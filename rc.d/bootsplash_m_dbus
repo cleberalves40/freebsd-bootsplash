@@ -1,0 +1,48 @@
+#!/bin/sh
+
+# PROVIDE: bootsplash_m_dbus
+# REQUIRE: dbus bootsplash_m_net
+# KEYWORD: nojail
+
+# PR-5 milestone: emit after dbus when the bus socket exists. Soft if dbus off.
+
+. /etc/rc.subr
+
+name="bootsplash_m_dbus"
+rcvar="bootsplash_enable"
+
+load_rc_config bootsplash
+load_rc_config "$name"
+
+: "${bootsplash_enable:=NO}"
+: "${bootsplash_rc_progress:=NO}"
+: "${bootsplash_fifo:=/var/run/bootsplash.fifo}"
+: "${bootsplash_client:=/usr/local/bin/bootsplash-client}"
+: "${bootsplash_emit:=/usr/local/libexec/freebsd-bootsplash/bootsplash-emit.sh}"
+
+start_cmd="bootsplash_m_dbus_start"
+stop_cmd=":"
+
+bootsplash_m_dbus_start()
+{
+	checkyesno bootsplash_enable || return 0
+	checkyesno bootsplash_rc_progress || return 0
+
+	# Soft: only claim dbus ready if the system bus looks up.
+	if [ ! -S /var/run/dbus/system_bus_socket ] && [ ! -f /var/run/dbus/pid ]; then
+		return 0
+	fi
+
+	if [ -x "${bootsplash_emit}" ]; then
+		"${bootsplash_emit}" -f "${bootsplash_fifo}" -c "${bootsplash_client}" \
+			MSG "dbus ready" || true
+		"${bootsplash_emit}" -f "${bootsplash_fifo}" -c "${bootsplash_client}" \
+			PROGRESS 60 || true
+	elif [ -x "${bootsplash_client}" ]; then
+		"${bootsplash_client}" -f "${bootsplash_fifo}" MSG "dbus ready" 2>/dev/null || true
+		"${bootsplash_client}" -f "${bootsplash_fifo}" PROGRESS 60 2>/dev/null || true
+	fi
+	return 0
+}
+
+run_rc_command "$1"

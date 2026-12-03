@@ -1,0 +1,47 @@
+#!/bin/sh
+
+# PROVIDE: bootsplash_m_done
+# REQUIRE: bootsplash_m_net bootsplash_m_dbus bootsplash_m_seatd
+# BEFORE: LOGIN
+# KEYWORD: nojail
+
+# PR-5 final milestone: PROGRESS 100 + QUIT before LOGIN (explicit emitter, not quit_on=LOGIN).
+
+. /etc/rc.subr
+
+name="bootsplash_m_done"
+rcvar="bootsplash_enable"
+
+load_rc_config bootsplash
+load_rc_config "$name"
+
+: "${bootsplash_enable:=NO}"
+: "${bootsplash_rc_progress:=NO}"
+: "${bootsplash_fifo:=/var/run/bootsplash.fifo}"
+: "${bootsplash_client:=/usr/local/bin/bootsplash-client}"
+: "${bootsplash_emit:=/usr/local/libexec/freebsd-bootsplash/bootsplash-emit.sh}"
+
+start_cmd="bootsplash_m_done_start"
+stop_cmd=":"
+
+bootsplash_m_done_start()
+{
+	checkyesno bootsplash_enable || return 0
+	checkyesno bootsplash_rc_progress || return 0
+
+	if [ -x "${bootsplash_emit}" ]; then
+		"${bootsplash_emit}" -f "${bootsplash_fifo}" -c "${bootsplash_client}" \
+			MSG "boot milestones done" || true
+		"${bootsplash_emit}" -f "${bootsplash_fifo}" -c "${bootsplash_client}" \
+			PROGRESS 100 || true
+		"${bootsplash_emit}" -f "${bootsplash_fifo}" -c "${bootsplash_client}" \
+			QUIT || true
+	elif [ -x "${bootsplash_client}" ]; then
+		"${bootsplash_client}" -f "${bootsplash_fifo}" MSG "boot milestones done" 2>/dev/null || true
+		"${bootsplash_client}" -f "${bootsplash_fifo}" PROGRESS 100 2>/dev/null || true
+		"${bootsplash_client}" -f "${bootsplash_fifo}" QUIT 2>/dev/null || true
+	fi
+	return 0
+}
+
+run_rc_command "$1"
