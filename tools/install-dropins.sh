@@ -143,6 +143,27 @@ install_file 0755 "$ROOT/src/client/bootsplash-client" "$BASE/bin/bootsplash-cli
 LIBEXEC="$BASE/libexec/freebsd-bootsplash"
 run mkdir -p "$LIBEXEC"
 install_file 0755 "$ROOT/src/bootsplashd/bootsplashd" "$LIBEXEC/bootsplashd"
+if [ -f "$ROOT/src/bootsplashd/bootsplashd-vt" ]; then
+	install_file 0755 "$ROOT/src/bootsplashd/bootsplashd-vt" "$LIBEXEC/bootsplashd-vt"
+else
+	# Older trees: dispatcher is the vt agent itself
+	install_file 0755 "$ROOT/src/bootsplashd/bootsplashd" "$LIBEXEC/bootsplashd-vt"
+fi
+
+# Build DRM helper when FreeBSD clang + SDL2 are available (PR-4).
+if [ "$DRY_RUN" -eq 0 ]; then
+	if [ -x /usr/bin/clang ] && [ -f "$ROOT/src/bootsplashd/bootsplashd-drm.c" ]; then
+		if make -C "$ROOT" CC=/usr/bin/clang src/bootsplashd/bootsplashd-drm >/dev/null 2>&1; then
+			echo "install-dropins: built bootsplashd-drm"
+		else
+			echo "WARNING: bootsplashd-drm build failed (vt-only install)." >&2
+		fi
+	fi
+fi
+if [ -x "$ROOT/src/bootsplashd/bootsplashd-drm" ]; then
+	install_file 0755 "$ROOT/src/bootsplashd/bootsplashd-drm" "$LIBEXEC/bootsplashd-drm"
+fi
+
 for f in fake-progress.sh fifo-log-sink.sh install-dropins.sh rollback.sh; do
 	[ -f "$ROOT/tools/$f" ] || {
 		echo "install-dropins: missing tools/$f" >&2
@@ -219,6 +240,10 @@ else
 		echo "THEME $PREFIX/share/freebsd-bootsplash/themes/freebsd-orb-mvp"
 		echo "FILE $PREFIX/bin/bootsplash-client"
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/bootsplashd"
+		echo "FILE $PREFIX/libexec/freebsd-bootsplash/bootsplashd-vt"
+		if [ -x "$ROOT/src/bootsplashd/bootsplashd-drm" ] || [ -x "$BASE/libexec/freebsd-bootsplash/bootsplashd-drm" ]; then
+			echo "FILE $PREFIX/libexec/freebsd-bootsplash/bootsplashd-drm"
+		fi
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/fake-progress.sh"
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/fifo-log-sink.sh"
 		echo "FILE $PREFIX/libexec/freebsd-bootsplash/install-dropins.sh"

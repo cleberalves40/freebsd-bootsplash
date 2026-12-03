@@ -2,7 +2,7 @@
 
 Agente userspace leve de bootsplash para FreeBSD (UEFI + `vt`), no espírito de um Plymouth minimalista: progresso via FIFO após `mountroot`, com primeiro entregável em **texto na vt** e backend DRM/PNG depois.
 
-**Status:** `bootsplashd` vt-texto + `rc.d` (PR-3). Default **`bootsplash_enable=NO`**. Só habilite após o preflight do Test #1.
+**Status:** DRM backend (PR-4). Default enable=NO.
 
 | | |
 |---|---|
