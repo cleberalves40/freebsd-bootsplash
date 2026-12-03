@@ -110,7 +110,11 @@ run_drm_once() {
 		return 3
 	fi
 	resolve_image_from_theme "$THEME"
-	"$DRM" -f "$FIFO" -l "$LOG" -i "$IMAGE" $NO_CREATE
+	if [ -n "$THEME" ]; then
+		"$DRM" -f "$FIFO" -l "$LOG" -i "$IMAGE" -t "$THEME" $NO_CREATE
+	else
+		"$DRM" -f "$FIFO" -l "$LOG" -i "$IMAGE" $NO_CREATE
+	fi
 }
 
 case "$BACKEND" in

@@ -241,3 +241,24 @@ Critério:
 - Log com `RX QUIT` e `drm_released=1`
 - Ly sobe sem disputa óbvia de DRM / freeze na última frame do splash
 - Opcional: Esc durante o splash → saída `VERBOSE`
+
+## PR-7 — tema + MSG + fade (smoke)
+
+```sh
+./tests/theme-parse-smoke.sh
+./tests/drm-build-smoke.sh
+```
+
+Deps: `sdl2_ttf`, fonte DejaVu (`dejavu`).
+
+## Test #5 (manual, após PR-7)
+
+Mesmo enable que Test #3/#4 (`backend=drm`, `theme=freebsd-orb-mvp`, `rc_progress=YES`).
+
+```sh
+doas ./tools/install-dropins.sh
+doas pkg install -y sdl2_ttf dejavu   # se ainda não instalados
+# reboot — MSG dos marcos visível; fade ~500ms antes do Ly
+```
+
+Critério: texto MSG na splash; cores/geometria do `theme.toml`; log com `fade_ms=` e `drm_released=1`.

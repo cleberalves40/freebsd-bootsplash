@@ -21,5 +21,9 @@ file src/bootsplashd/bootsplashd-drm | grep -q FreeBSD || {
 	echo "FAIL: binary is not FreeBSD ELF"
 	exit 1
 }
+if [ -f /usr/local/include/SDL2/SDL_ttf.h ]; then
+	# PR-7 links SDL2_ttf when headers are present (Makefile always requests it).
+	:
+fi
 echo "PASS: drm-build-smoke (bootsplashd-drm linked)"
 exit 0
